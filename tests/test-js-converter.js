@@ -80,4 +80,21 @@ title: Interactive Test
   assert(bundle.metadata.nodeCount > 0, 'metadata contains nodeCount');
 });
 
+suite.test('allows javascript: inside code blocks but blocks raw unsafe HTML without allowUnsafeHtml', () => {
+  const codeSample = '# Sample\n\n```js\nconst url = "javascript:alert(1)";\n```';
+  const bundle = generateJsBundle(codeSample, { format: 'universal' });
+  assert(bundle.js.includes('javascript:alert(1)'), 'preserves code block content');
+
+  let blocked = false;
+  try {
+    generateJsBundle('<script>alert(1)</script>');
+  } catch {
+    blocked = true;
+  }
+  assert(blocked, 'blocks raw script markup by default');
+
+  const allowed = generateJsBundle('<script>alert(1)</script>', { allowUnsafeHtml: true });
+  assert(allowed.html.includes('<script>alert(1)</script>'), 'allows raw script when allowUnsafeHtml is true');
+});
+
 export default suite;
