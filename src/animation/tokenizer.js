@@ -17,7 +17,7 @@ export const ATK = Object.freeze({
 });
 
 const RE_PERCENT    = /^(\d{1,3})%\s*\{(.*)$/;
-const RE_ATTR       = /([\w-]+)=(?:"([^"]*)"|'([^']*)'|(\S+))/g;
+const RE_ATTR       = /(?:^|\s)([\w-]+)=(?:"([^"]*)"|'([^']*)'|(\S+))/g;
 const RE_QUOTED_DQ  = /^"([^"]*)"/;
 const RE_QUOTED_SQ  = /^'([^']*)'/;
 

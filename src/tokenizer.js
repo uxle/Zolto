@@ -105,13 +105,16 @@ export function escapeAttr(str) {
  * Strips combining diacriticals so "Héllo" → "hello".
  */
 export function slugify(text) {
-  return String(text)
+  const s = String(text)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '') // strip combining diacriticals
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'section';
+    .replace(/\s+/g, '-');
+  let start = 0, end = s.length;
+  while (start < end && s.charCodeAt(start) === 45) start++;
+  while (end > start && s.charCodeAt(end - 1) === 45) end--;
+  return s.slice(start, end) || 'section';
 }
 
 export function uniqueSlug(text, usedSet) {
@@ -170,9 +173,10 @@ export function parseCodeMeta(metaStr) {
   if (tM) { title = tM[1] ?? tM[2]; src = src.replace(tM[0], '').trim(); }
 
   // {1,3-5,7}
-  const hlM = src.match(/\{([^}]+)\}/);
-  const highlightLines = hlM ? parseLineRanges(hlM[1]) : [];
-  if (hlM) src = src.replace(hlM[0], '').trim();
+  const hlOpen = src.indexOf('{');
+  const hlClose = hlOpen !== -1 ? src.indexOf('}', hlOpen + 1) : -1;
+  const highlightLines = hlClose !== -1 ? parseLineRanges(src.slice(hlOpen + 1, hlClose)) : [];
+  if (hlClose !== -1) src = (src.slice(0, hlOpen) + src.slice(hlClose + 1)).trim();
 
   const lineNumbers = /\bnums?(?:bers?)?\b/i.test(src);
   const diff        = /\bdiff\b/i.test(src);

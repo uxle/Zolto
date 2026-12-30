@@ -75,7 +75,7 @@ const RE = {
   ADMON_CLOSE:  /^\[\/([a-zA-Z]+)\][ \t]*$/,
   REF_DEF:      /^\[([^\]^/\s][^\]]*)\]:[ \t]+(\S+)(?:[ \t]+"([^"]*)")?[ \t]*$/,
   DEFLIST_ITEM: /^:[ \t]+(.+)/,
-  CAPTION:      /^(?:Table|Caption|Figure):[ \t]+(.+)$/i,
+  CAPTION:      /^(?:Table|Caption|Figure):[ \t]+([^\s].*)$/i,
   // Pre-compiled @block closers
   MATH_CLOSE:      /^[ \t]*@\/math\s*$/,
   DIAGRAM_CLOSE:   /^[ \t]*@\/diagram\s*$/,

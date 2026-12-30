@@ -133,14 +133,14 @@ function parseTimeline(header, body) {
   const id    = attrs.id || null;
 
   // Collect @step blocks from body
-  const stepRe   = /^[ \t]*@step(?:\s+(.*))?$/;
-  const closeRe  = /^[ \t]*@\/step\s*$/;
+  const stepRe   = /^@step(?:[ \t]+(\S.*))?$/;
+  const closeRe  = /^@\/step$/;
   const lines    = body.split('\n');
   const steps    = [];
   let i = 0;
 
   while (i < lines.length) {
-    const sm = stepRe.exec(lines[i]);
+    const sm = stepRe.exec(lines[i].trim());
     if (sm) {
       const stepAttrsRaw = sm[1] || '';
       const stepAttrs = parseAttrs(stepAttrsRaw);
@@ -152,7 +152,7 @@ function parseTimeline(header, body) {
       const stepId    = stepAttrs.id || null;
       const bodyLines = [];
       i++;
-      while (i < lines.length && !closeRe.test(lines[i])) {
+      while (i < lines.length && !closeRe.test(lines[i].trim())) {
         bodyLines.push(lines[i]);
         i++;
       }
@@ -226,19 +226,20 @@ function parsePresentationDef(header, body) {
   const slides   = [];
   let i          = 0;
   let slideIdx   = 0;
-  const slideOpenRe  = /^[ \t]*@slide(?:\s+(.*))?$/;
-  const slideCloseRe = /^[ \t]*@\/slide\s*$/;
+  const slideOpenRe  = /^@slide(?:[ \t]+(\S.*))?$/;
+  const slideCloseRe = /^@\/slide$/;
 
   while (i < lines.length) {
-    const sm = slideOpenRe.exec(lines[i]);
+    const sm = slideOpenRe.exec(lines[i].trim());
     if (sm) {
       const slideHeader = `@slide ${sm[1] || ''}`;
       const slideBody = [];
       i++;
       let depth = 1;
       while (i < lines.length) {
-        if (slideOpenRe.test(lines[i])) depth++;
-        if (slideCloseRe.test(lines[i])) { depth--; if (depth === 0) { i++; break; } }
+        const trimmedLine = lines[i].trim();
+        if (slideOpenRe.test(trimmedLine)) depth++;
+        if (slideCloseRe.test(trimmedLine)) { depth--; if (depth === 0) { i++; break; } }
         slideBody.push(lines[i]);
         i++;
       }

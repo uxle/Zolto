@@ -5,12 +5,13 @@
  * Usage:  node scripts/dev.js [port=3000]
  */
 import { createServer } from 'node:http';
-import { readFileSync, existsSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = parseInt(process.argv[2] ?? process.env.PORT ?? '3000', 10);
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const ROOT = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
+const ROOT_PREFIX = ROOT.endsWith(sep) ? ROOT : ROOT + sep;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -23,10 +24,41 @@ const MIME = {
 };
 
 const server = createServer((req, res) => {
-  let path = req.url === '/' ? '/index.html' : req.url;
-  path = path.split('?')[0]; // strip query string
-  const full = join(ROOT, path);
-  if (!existsSync(full)) { res.writeHead(404); res.end('Not found'); return; }
+  let reqPath = req.url === '/' ? '/index.html' : req.url;
+  reqPath = reqPath.split('?')[0]; // strip query string
+  let decoded;
+  try {
+    decoded = decodeURIComponent(reqPath);
+  } catch {
+    res.writeHead(400);
+    res.end('Bad request');
+    return;
+  }
+  if (decoded.includes('\0')) {
+    res.writeHead(400);
+    res.end('Bad request');
+    return;
+  }
+  const rel = decoded.replace(/^[/\\]+/, '');
+  const candidate = resolve(ROOT, rel);
+  if (!candidate.startsWith(ROOT_PREFIX)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+  let full;
+  try {
+    full = realpathSync(candidate);
+  } catch {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
+  if (!full.startsWith(ROOT_PREFIX) || !statSync(full).isFile()) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
   const ext  = extname(full);
   const type = MIME[ext] ?? 'application/octet-stream';
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });

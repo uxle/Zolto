@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import { compile, parse } from './zolto.js';
 
 const IS_DENO = typeof globalThis.Deno !== 'undefined';
@@ -269,8 +269,8 @@ Commands:
       console.log('Packaging project...');
       const pkgName = path.basename(process.cwd()) + '.zlpackage';
       const excludes = ['node_modules', '.git', 'dist', 'dist-studio', '*.zlpackage', '.DS_Store']
-        .map(p => `--exclude='${p}'`).join(' ');
-      exec(`tar -czf ${pkgName} ${excludes} .`);
+        .map(p => `--exclude=${p}`);
+      execFileSync('tar', ['-czf', pkgName, ...excludes, '.'], { stdio: 'inherit' });
       console.log(`Created ${pkgName}`);
       break;
     }

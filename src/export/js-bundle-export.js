@@ -637,7 +637,14 @@ export function generateJsBundle(sourceZl, options = {}) {
   const compiledBodyHtml = compile(sourceZl);
 
   // 2. Wrap HTML inside a styled container
-  const fullHtml = `<div class="zl-doc-container" data-theme="${theme}">\n<div class="prose">\n${compiledBodyHtml}\n</div>\n</div>`;
+  let safeTheme = 'dark';
+  switch (theme) {
+    case 'light': safeTheme = 'light'; break;
+    case 'eyeprotection': safeTheme = 'eyeprotection'; break;
+    case 'auto': safeTheme = 'auto'; break;
+    default: safeTheme = 'dark'; break;
+  }
+  const fullHtml = `<div class="zl-doc-container" data-theme="${safeTheme}">\n<div class="prose">\n${compiledBodyHtml}\n</div>\n</div>`;
 
   // 3. Prepare bundled CSS
   const bundledCss = ZOLTO_EMBEDDED_CSS;
@@ -670,7 +677,7 @@ export function generateJsBundle(sourceZl, options = {}) {
     }
 
     connectedCallback() {
-      const theme = this.getAttribute('theme') || '${theme}';
+      const theme = this.getAttribute('theme') || '${safeTheme}';
       const styleEl = document.createElement('style');
       styleEl.textContent = CSS;
       

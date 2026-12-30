@@ -21,8 +21,8 @@ export class FormatterEngine {
     const formatted = [];
     let indentLevel = 0;
 
-    const openTagRe  = /^[ \t]*@([a-z][a-z0-9-]*)(?:\s+.*)?\s*$/i;
-    const closeTagRe = /^[ \t]*@\/([a-z][a-z0-9-]*)\s*$/i;
+    const openTagRe  = /^@([a-z][a-z0-9-]*)(?:\s|$)/i;
+    const closeTagRe = /^@\/([a-z][a-z0-9-]*)$/i;
 
     // Directives that are always single-line field/metadata declarations —
     // they never have a matching @/tag close, so they must not increment
