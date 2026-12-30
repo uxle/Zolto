@@ -6,7 +6,7 @@
  */
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = parseInt(process.argv[2] ?? process.env.PORT ?? '3000', 10);
@@ -23,9 +23,14 @@ const MIME = {
 };
 
 const server = createServer((req, res) => {
-  let path = req.url === '/' ? '/index.html' : req.url;
-  path = path.split('?')[0]; // strip query string
-  const full = join(ROOT, path);
+  let reqPath = req.url === '/' ? '/index.html' : req.url;
+  reqPath = reqPath.split('?')[0]; // strip query string
+  let decoded;
+  try { decoded = decodeURIComponent(reqPath); } catch { res.writeHead(400); res.end('Bad request'); return; }
+  const rel = decoded.replace(/^[/\\]+/, '');
+  const rootDir = resolve(ROOT);
+  const full = resolve(rootDir, rel);
+  if (full !== rootDir && !full.startsWith(rootDir + sep)) { res.writeHead(403); res.end('Forbidden'); return; }
   if (!existsSync(full)) { res.writeHead(404); res.end('Not found'); return; }
   const ext  = extname(full);
   const type = MIME[ext] ?? 'application/octet-stream';

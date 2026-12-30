@@ -11,7 +11,7 @@ export function buildTransformString(node) {
   if (node.transform) {
     let tf = String(node.transform).trim();
     if (!tf.includes('(')) {
-      const match = /^([a-zA-Z]+)\s+(.*)$/.exec(tf);
+      const match = /^([a-zA-Z]+)[ \t]+([^\s].*)$/.exec(tf);
       if (match) {
         tf = `${match[1]}(${match[2].trim().replace(/,/g, ' ')})`;
       }

@@ -833,10 +833,10 @@ function highlightCode(code, lang = 'javascript') {
   
   if (lang === 'javascript') {
     return escaped
-      .replace(/(\/\*[\s\S]*?\*\/|\/\/[^\n]*)/g, '<span style="color:#64748b; font-style:italic;">$1</span>')
+      .replace(/(\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\/[^\n]*)/g, '<span style="color:#64748b; font-style:italic;">$1</span>')
       .replace(/\b(const|let|var|function|return|import|export|default|if|else|class|new|typeof|null|undefined|true|false)\b/g, '<span style="color:#93c5fd; font-weight:600;">$1</span>')
       .replace(/\b(document|window|customElements|HTMLElement|navigator|console)\b/g, '<span style="color:#f472b6;">$1</span>')
-      .replace(/(".*?"|'.*?'|`[\s\S]*?`)/g, '<span style="color:#86efac;">$1</span>');
+      .replace(/("[^"\n]*"|'[^'\n]*'|`[^`]*`)/g, '<span style="color:#86efac;">$1</span>');
   }
   return escaped;
 }
@@ -906,8 +906,12 @@ function recompile() {
     window.ZoltoInteractivityRuntime(livePreview);
   } else {
     // Execute built-in runtime
-    const initScript = new Function('root', generatedBundle.js.match(/function initZoltoInteractivity[\s\S]*?^}/m)?.[0] + '\ninitZoltoInteractivity(root);');
-    try { initScript(livePreview); } catch (e) {}
+    const fnStart = generatedBundle.js.indexOf('function initZoltoInteractivity');
+    const fnEnd = fnStart !== -1 ? generatedBundle.js.indexOf('\n}', fnStart) : -1;
+    if (fnStart !== -1 && fnEnd !== -1) {
+      const initScript = new Function('root', generatedBundle.js.slice(fnStart, fnEnd + 2) + '\ninitZoltoInteractivity(root);');
+      try { initScript(livePreview); } catch {}
+    }
   }
 
   // C. Standalone HTML view
@@ -1044,7 +1048,13 @@ btnQuickDlHtml.addEventListener('click', () => {
 <body>
   ${generatedBundle.html}
   <script>
-    ${generatedBundle.js.match(/function initZoltoInteractivity[\s\S]*?^}/m)?.[0] || ''}
+    ${(() => {
+      const js = generatedBundle.js || '';
+      const start = js.indexOf('function initZoltoInteractivity');
+      if (start === -1) return '';
+      const end = js.indexOf('\n}', start);
+      return end === -1 ? '' : js.slice(start, end + 2);
+    })()}
     if (typeof initZoltoInteractivity === 'function') {
       initZoltoInteractivity(document);
     }
@@ -1133,11 +1143,12 @@ function renderBatchFileList() {
   batchCountLabel.textContent = `${batchFiles.length} file${batchFiles.length !== 1 ? 's' : ''} selected`;
   btnBatchDlAll.disabled = batchFiles.length === 0;
 
+  const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   batchFileList.innerHTML = batchFiles.map((f, idx) => `
     <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--bg-surface-raised); border-radius:var(--radius-sm); border:1px solid var(--border-subtle); font-size:0.8rem;">
       <div style="display:flex; align-items:center; gap:8px;">
         <i class="fa-solid fa-file-code" style="color:var(--primary);"></i>
-        <span style="font-weight:600; color:var(--text-primary);">${f.name}</span>
+        <span style="font-weight:600; color:var(--text-primary);">${escHtml(f.name)}</span>
         <span style="color:var(--text-tertiary); font-size:0.7rem;">(${(f.size/1024).toFixed(1)} KB)</span>
       </div>
       <button class="btn btn-sm btn-ghost" onclick="window.removeBatchFile(${idx})" style="height:22px; padding:0 6px;"><i class="fa-solid fa-xmark"></i></button>

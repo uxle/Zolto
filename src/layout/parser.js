@@ -179,7 +179,7 @@ export function parseNestedLayoutContent(bodyStr) {
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
-    const openMatch = /^\s*@([a-zA-Z0-9_-]+)(?:\s+(.*))?$/.exec(line);
+    const openMatch = /^@([a-zA-Z0-9_-]+)(?:[ \t]+(\S.*))?$/.exec(line.trim());
 
     if (openMatch && !line.trim().startsWith('@/')) {
       const tag = openMatch[1].toLowerCase();
@@ -247,7 +247,7 @@ function parseCanvasLayerContent(bodyStr) {
 
   while (i < lines.length) {
     const line = lines[i].trim();
-    const m = /^\s*@([a-zA-Z0-9_-]+)(?:\s+(.*))?$/.exec(line);
+    const m = /^@([a-zA-Z0-9_-]+)(?:[ \t]+(\S.*))?$/.exec(line);
     if (m && !line.startsWith('@/')) {
       const type = m[1].toLowerCase();
       const attrStr = m[2] ?? '';

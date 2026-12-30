@@ -86,10 +86,10 @@ export function tokenizeDiagram(sourceStr) {
         break;
       }
 
-      // Arrow operators: ||--o{, }o--||, -->, ->, -->, ..>, ->>, -->>, etc.
-      const arrowMatch = line.slice(i).match(/^(?:\|\|--o\{|\}o--\|\||\|\|--\|\||\|o--o\||o\|--\|o|-->>|->>|==>|<--|-->|<-\.|\.\.>|->|<-)/);
-      if (arrowMatch) {
-        const arrowStr = arrowMatch[0];
+      // Arrow operators: ||--o{, }o--||, -->, ->, ..>, ->>, -->>, etc.
+      const arrowOps = ['||--o{', '}o--||', '||--||', '|o--o|', 'o|--|o', '-->>', '->>', '==>', '<--', '-->', '<-.', '..>', '->', '<-'];
+      const arrowStr = arrowOps.find(op => line.startsWith(op, i));
+      if (arrowStr) {
         tokens.push({ type: TokenType.ARROW, value: arrowStr, line: lineNum, column: col });
         i += arrowStr.length;
         col += arrowStr.length;
