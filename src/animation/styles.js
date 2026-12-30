@@ -142,9 +142,9 @@ export const ANIMATION_CSS = `/* Zolto Animation Engine — Phase 11 */
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: var(--zl-slide-radius, 12px);
-  background: var(--zl-slide-bg, #0f1117);
-  box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+  border-radius: var(--zl-slide-radius, 8px);
+  background: var(--zl-slide-bg, #15181e);
+  border: 1px solid var(--border-base, #2d323e);
 }
 .zl-presentation-deck[data-ratio="4:3"] { aspect-ratio: 4 / 3; }
 
@@ -314,8 +314,8 @@ export const ANIMATION_CSS = `/* Zolto Animation Engine — Phase 11 */
     75%       { transform: rotate(5deg); }
   }
   @keyframes zl-glow {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0.4); }
-    70%       { box-shadow: 0 0 0 8px rgba(99,102,241,0); }
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.72; }
   }
   @keyframes zl-blur {
     from { filter: blur(8px); opacity: 0; }

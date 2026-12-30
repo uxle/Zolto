@@ -60,13 +60,13 @@ export const INTERACTIVE_CSS = `
   border: 1.5px solid var(--zl-border, #d1d5db);
   border-radius: 0.5rem;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s;
   appearance: none;
 }
 
 .zl-input:focus, .zl-textarea:focus, .zl-select:focus {
-  border-color: var(--zl-focus-ring, #6366f1);
-  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+  border-color: var(--zl-focus-ring, #5b9dfa);
+  outline: 1px solid var(--zl-focus-ring, #5b9dfa);
 }
 
 .zl-input:disabled, .zl-textarea:disabled, .zl-select:disabled {
@@ -146,7 +146,6 @@ export const INTERACTIVE_CSS = `
   background: #fff;
   border-radius: 50%;
   transition: transform 0.2s;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }
 
 .zl-toggle-track.on .zl-toggle-thumb { transform: translateX(1.25rem); }
@@ -229,14 +228,14 @@ export const INTERACTIVE_CSS = `
   border: 2px solid transparent;
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s, box-shadow 0.15s;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
   white-space: nowrap;
   user-select: none;
 }
 
 .zl-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(99,102,241,0.35);
+  outline: 2px solid var(--zl-accent, #5b9dfa);
+  outline-offset: 1px;
 }
 
 .zl-btn-primary   { background: var(--zl-accent, #6366f1); color: #fff; }
@@ -328,8 +327,8 @@ export const INTERACTIVE_CSS = `
 .zl-option input  { accent-color: var(--zl-accent, #6366f1); flex-shrink: 0; }
 
 /* Post-grading feedback states, applied by the runtime after "Check Answers" */
-.zl-option.zl-opt-correct   { background: rgba(16,185,129,0.12); box-shadow: inset 0 0 0 1px rgba(16,185,129,0.4); }
-.zl-option.zl-opt-incorrect { background: rgba(239,68,68,0.12);  box-shadow: inset 0 0 0 1px rgba(239,68,68,0.4); }
+.zl-option.zl-opt-correct   { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.45); }
+.zl-option.zl-opt-incorrect { background: rgba(239,68,68,0.12);  border: 1px solid rgba(239,68,68,0.45); }
 .zl-opt-explain {
   display: block;
   width: 100%;
@@ -351,8 +350,8 @@ export const INTERACTIVE_CSS = `
 .zl-quiz-explain[hidden] { display: none; }
 .zl-quiz-explain-label { font-weight: 700; margin-right: 0.35rem; }
 
-.zl-question.zl-answered-correct   { box-shadow: inset 3px 0 0 #10b981; }
-.zl-question.zl-answered-incorrect { box-shadow: inset 3px 0 0 #ef4444; }
+.zl-question.zl-answered-correct   { border-left-color: #10b981; }
+.zl-question.zl-answered-incorrect { border-left-color: #ef4444; }
 
 .zl-quiz-score {
   padding: 0.75rem 1rem;

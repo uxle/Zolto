@@ -35,7 +35,7 @@ export const BUILTIN_KEYFRAMES = Object.freeze({
   'shake':        '0% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } 100% { transform: translateX(0); }',
   'wobble':       '0% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } 100% { transform: rotate(0); }',
   'flipInX':      '0% { opacity: 0; transform: perspective(400px) rotateX(90deg); } 100% { opacity: 1; transform: perspective(400px) rotateX(0); }',
-  'glow':         '0% { box-shadow: 0 0 0 0 rgba(99,102,241,0.4); } 70% { box-shadow: 0 0 0 8px rgba(99,102,241,0); } 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); }',
+  'glow':         '0% { opacity: 1; } 50% { opacity: 0.72; } 100% { opacity: 1; }',
   'blur':         '0% { filter: blur(8px); opacity: 0; } 100% { filter: blur(0); opacity: 1; }',
   'collapse':     '0% { max-height: 1000px; opacity: 1; } 100% { max-height: 0; opacity: 0; }',
   'expand':       '0% { max-height: 0; opacity: 0; } 100% { max-height: 1000px; opacity: 1; }',

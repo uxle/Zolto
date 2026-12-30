@@ -43,14 +43,14 @@ export const ZOLTO_EMBEDDED_CSS = `
   --zl-text-primary: #F4F5F7;
   --zl-text-secondary: #9CA3AF;
   --zl-text-tertiary: #5C6270;
-  --zl-radius-sm: 8px;
-  --zl-radius-md: 12px;
-  --zl-radius-lg: 16px;
-  --zl-radius-xl: 24px;
-  --zl-radius-pill: 999px;
-  --zl-shadow-sm: 0 2px 6px rgba(0,0,0,0.2);
-  --zl-shadow-md: 0 6px 18px rgba(0,0,0,0.3);
-  --zl-shadow-lg: 0 12px 32px rgba(0,0,0,0.45);
+  --zl-radius-sm: 4px;
+  --zl-radius-md: 6px;
+  --zl-radius-lg: 8px;
+  --zl-radius-xl: 8px;
+  --zl-radius-pill: 4px;
+  --zl-shadow-sm: none;
+  --zl-shadow-md: none;
+  --zl-shadow-lg: none;
 }
 
 [data-theme="light"] {
@@ -222,11 +222,10 @@ export const ZOLTO_EMBEDDED_CSS = `
 .prose kbd {
   font-family: var(--zl-font-mono);
   font-size: 0.82em;
-  padding: 0.18em 0.5em;
+  padding: 0.15em 0.45em;
   background: var(--zl-bg-surface-raised);
   border: 1px solid var(--zl-border-strong);
-  border-radius: 5px;
-  box-shadow: 0 2px 0 var(--zl-border-strong);
+  border-radius: 4px;
   color: var(--zl-text-primary);
 }
 
@@ -424,11 +423,10 @@ export const ZOLTO_EMBEDDED_CSS = `
   border-radius: var(--zl-radius-md);
   padding: 1.25rem;
   margin: 1rem 0;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.15s ease;
 }
 .zl-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--zl-shadow-md);
+  border-color: var(--zl-border-strong);
 }
 .zl-card-group {
   display: grid;

@@ -293,17 +293,7 @@
       outline: none;
     }
 
-    /* Flat primary action button (replaces gradient) */
-    .btn-gradient {
-      background: var(--primary);
-      color: #0E1014;
-      font-weight: 600;
-      border: 1px solid var(--primary);
-    }
-    .btn-gradient:hover {
-      background: var(--primary-dim);
-      border-color: var(--primary-dim);
-    }
+
 
     /* Responsive adjustments */
     @media (max-width: 900px) {
@@ -358,7 +348,7 @@
     <div class="controls">
       <button class="btn btn-icon btn-ghost" id="btn-open-file" title="Upload / Open .zl file (Ctrl+O)" tabindex="0"><i class="fa-solid fa-upload"></i></button>
       <button class="btn btn-secondary btn-sm" id="btn-copy-js" title="Copy standalone JS to clipboard" tabindex="0"><i class="fa-solid fa-copy"></i> <span>Copy .js</span></button>
-      <button class="btn btn-primary btn-sm btn-gradient" id="btn-download-js" title="Download standalone .js bundle" tabindex="0"><i class="fa-solid fa-file-code"></i> <span>Download .js</span></button>
+      <button class="btn btn-primary btn-sm" id="btn-download-js" title="Download standalone .js bundle" tabindex="0"><i class="fa-solid fa-file-code"></i> <span>Download .js</span></button>
       <button class="btn btn-icon btn-ghost" id="btn-batch-modal" title="Batch Converter" tabindex="0"><i class="fa-solid fa-layer-group"></i></button>
     </div>
   </header>

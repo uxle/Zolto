@@ -35,7 +35,7 @@ export function buildPageStyles(node, pagesNode) {
   const paddingStr = typeof margin === 'number' ? `${margin}px` : margin;
   styles.push(`padding: ${paddingStr};`);
 
-  styles.push('box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);');
+  styles.push('border: 1px solid #d1d5db;');
   styles.push('border-radius: 4px;');
 
   if (node.break === 'before' || node.break === 'always') {
