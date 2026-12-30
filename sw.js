@@ -1,7 +1,8 @@
-const CACHE_NAME = 'zolto-cache-v1';
+const CACHE_NAME = 'zolto-cache-v2';
 const ASSETS_TO_CACHE = [
   './',
   'index.html',
+  'converter.html',
   'manifest.json',
   'sw.js',
   'src/zolto.js',
