@@ -614,7 +614,12 @@ export const ZOLTO_RUNTIME_JS = initZoltoInteractivity.toString();
 /**
  * Compile a .zl document source into a standalone .js module or script.
  *
- * @param {string} sourceZl  Raw .zl markdown string
+ * SECURITY: This API emits HTML generated from `sourceZl` and intentionally preserves
+ * supported raw/embedded markup features (including rendered SVG/diagram content).
+ * Treat `sourceZl` as trusted input. If content may come from users or other untrusted
+ * sources, sanitize/validate it before calling this function.
+ *
+ * @param {string} sourceZl  Raw .zl markdown string (trusted/sanitized input only)
  * @param {object} options
  * @param {'universal'|'webcomponent'|'iife'|'esm'} [options.format='universal']
  * @param {'dark'|'light'|'eyeprotection'|'auto'} [options.theme='dark']
@@ -636,6 +641,9 @@ export function generateJsBundle(sourceZl, options = {}) {
   const { ast, errors, warnings } = parse(sourceZl);
   const compiledBodyHtml = compile(sourceZl);
 
+  // SECURITY: `compiledBodyHtml` is library-generated HTML and may include intentional
+  // markup from trusted source content (e.g. html blocks / rendered SVG). Do not pass
+  // untrusted user input into `sourceZl` without upstream sanitization.
   // 2. Wrap HTML inside a styled container
   let safeTheme = 'dark';
   switch (theme) {
