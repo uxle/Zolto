@@ -25,6 +25,7 @@ export default [
         process: "readonly",
         TextEncoder: "readonly",
         URL: "readonly",
+        Response: "readonly",
         navigator: "readonly",
         document: "readonly",
         ComponentRegistry: "readonly",

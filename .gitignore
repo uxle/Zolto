@@ -8,3 +8,6 @@ Thumbs.db
 .env*
 .vite/
 coverage/
+dist-studio/
+src-tauri/target/
+src-tauri/gen/

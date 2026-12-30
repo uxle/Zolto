@@ -1,16 +1,35 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
 import { compile, parse } from './zolto.js';
 
+const IS_DENO = typeof globalThis.Deno !== 'undefined';
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.md': 'text/markdown; charset=utf-8',
+  '.zl': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
 // Single source of truth for the version string — computed once at module
-// load and read from package.json, so it can never drift out of sync again
-// (previously "1.0.0" was hardcoded in two places and had drifted from the
-// real version; a later manual edit referenced a bare `VERSION` identifier
-// without ever defining it, which crashed every invocation of `help`,
-// `version`, and `init` with a ReferenceError — fixed by actually defining
-// it here).
+// load and read from package.json, so it can never drift out of sync again.
 function getVersion() {
   try {
     const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
@@ -24,16 +43,13 @@ const VERSION = getVersion();
 function exec(cmd) {
   try {
     return execSync(cmd, { stdio: 'inherit' });
-  } catch (e) {
+  } catch {
     process.exit(1);
   }
 }
 
-// Runs a tool via npx, distinguishing "the tool genuinely isn't available"
-// from "the tool ran and found real problems" — the previous `cmd || echo
-// "not installed"` pattern reported every nonzero exit (including real
-// lint errors / unformatted files) as a missing dependency, which hid
-// exactly the failures the command exists to surface.
+// Runs a tool via npx (Node.js fallback), distinguishing "not installed" from
+// real lint/format failures.
 function execTool(pkgName, cmd, notFoundMessage) {
   try {
     execSync(`npx --no-install ${pkgName} --version`, { stdio: 'ignore' });
@@ -44,8 +60,77 @@ function execTool(pkgName, cmd, notFoundMessage) {
   try {
     execSync(cmd, { stdio: 'inherit' });
   } catch {
-    process.exit(1); // real failure from the tool itself — propagate it
+    process.exit(1);
   }
+}
+
+// Zero-dependency static file server: uses Deno.serve under Deno and node:http
+// under Node.js, replacing `npx serve`.
+function resolveSafeFile(rootDir, urlPathname) {
+  const rootPath = path.resolve(rootDir);
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPathname);
+  } catch {
+    return null;
+  }
+  const rel = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+  let target = path.resolve(rootPath, rel);
+  if (target !== rootPath && !target.startsWith(rootPath + path.sep)) {
+    return null;
+  }
+  try {
+    if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
+      target = path.join(target, 'index.html');
+    }
+    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+      return null;
+    }
+    return target;
+  } catch {
+    return null;
+  }
+}
+
+function startStaticServer(rootDir, port = 3000) {
+  const rootPath = path.resolve(rootDir);
+
+  if (IS_DENO) {
+    console.log(`Serving ${rootPath} at http://localhost:${port}/ (Deno.serve)`);
+    globalThis.Deno.serve({ port }, (req) => {
+      const url = new URL(req.url);
+      const filePath = resolveSafeFile(rootPath, url.pathname);
+      if (!filePath) {
+        return new Response('Not Found', { status: 404 });
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const data = fs.readFileSync(filePath);
+      return new Response(data, {
+        status: 200,
+        headers: { 'content-type': contentType },
+      });
+    });
+    return;
+  }
+
+  const server = http.createServer((req, res) => {
+    const reqUrl = new URL(req.url || '/', `http://localhost:${port}`);
+    const filePath = resolveSafeFile(rootPath, reqUrl.pathname);
+    if (!filePath) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': contentType });
+    fs.createReadStream(filePath).pipe(res);
+  });
+
+  server.listen(port, () => {
+    console.log(`Serving ${rootPath} at http://localhost:${port}/`);
+  });
 }
 
 export async function runCli(argv) {
@@ -119,8 +204,8 @@ Commands:
         console.error(`Error: could not read "${file}" — ${e.code === 'ENOENT' ? 'file not found.' : e.message}`);
         process.exit(1);
       }
-      const { ast, errors, warnings } = parse(source);
-      
+      const { errors, warnings } = parse(source);
+
       if (command === 'validate') {
         if (errors.length) {
           console.error(`Validation failed with ${errors.length} errors.`);
@@ -134,10 +219,11 @@ Commands:
         const outFile = file.replace(/\.zl$/, '.html');
         fs.writeFileSync(path.resolve(outFile), html);
         console.log(`Successfully built ${outFile}`);
-        
+
         if (command === 'preview') {
-          console.log(`Opening preview — serving ${path.dirname(path.resolve(outFile))} at http://localhost:3000/${path.basename(outFile)}`);
-          exec(`npx serve "${path.dirname(path.resolve(outFile))}" --port 3000`);
+          const outDir = path.dirname(path.resolve(outFile));
+          console.log(`Opening preview at http://localhost:3000/${path.basename(outFile)}`);
+          startStaticServer(outDir, 3000);
         }
       }
       break;
@@ -145,41 +231,50 @@ Commands:
 
     case 'serve': {
       console.log('Starting local server...');
-      exec('npx serve . --port 3000');
+      startStaticServer('.', 3000);
       break;
     }
 
     case 'lint': {
       console.log('Running linter...');
-      execTool('eslint', 'npx eslint src/ tests/', 'ESLint is not installed. Run `npm install --save-dev eslint` to enable linting.');
+      if (IS_DENO) {
+        exec('deno lint src/ tests/');
+      } else {
+        execTool('eslint', 'npx eslint src/ tests/', 'ESLint is not installed. Run `npm install --save-dev eslint` to enable linting.');
+      }
       break;
     }
 
     case 'format': {
       console.log('Running formatter...');
-      execTool('prettier', 'npx prettier --write src/ tests/ *.md', 'Prettier is not installed. Run `npm install --save-dev prettier` to enable formatting.');
+      if (IS_DENO) {
+        exec('deno fmt src/ tests/ *.md');
+      } else {
+        execTool('prettier', 'npx prettier --write src/ tests/ *.md', 'Prettier is not installed. Run `npm install --save-dev prettier` to enable formatting.');
+      }
       break;
     }
 
     case 'test': {
       console.log('Running tests...');
-      exec('node tests/run-all.js');
+      if (IS_DENO) {
+        exec('deno run --allow-read --allow-write --allow-run --allow-env tests/run-all.js');
+      } else {
+        exec('node tests/run-all.js');
+      }
       break;
     }
 
     case 'package': {
       console.log('Packaging project...');
       const pkgName = path.basename(process.cwd()) + '.zlpackage';
-      // Exclude the usual junk (previously packaged the entire cwd
-      // unfiltered, which would bundle node_modules and .git into every
-      // release artifact).
-      const excludes = ['node_modules', '.git', 'dist', '*.zlpackage', '.DS_Store']
+      const excludes = ['node_modules', '.git', 'dist', 'dist-studio', '*.zlpackage', '.DS_Store']
         .map(p => `--exclude='${p}'`).join(' ');
       exec(`tar -czf ${pkgName} ${excludes} .`);
       console.log(`Created ${pkgName}`);
       break;
     }
-    
+
     case 'publish': {
       console.log('Publishing is not configured for this project.');
       break;
@@ -187,15 +282,22 @@ Commands:
 
     case 'doctor': {
       console.log('Zolto Doctor:');
-      console.log('- Node.js Version:', process.version);
+      if (IS_DENO) {
+        console.log('- Runtime: Deno v' + globalThis.Deno.version.deno);
+        console.log('- Node.js Compat:', process.version);
+      } else {
+        console.log('- Node.js Version:', process.version);
+      }
       console.log('- Platform:', process.platform);
       console.log('- Arch:', process.arch);
       console.log('- CWD:', process.cwd());
       const problems = [];
-      const requiredNode = 20;
-      const majorVersion = parseInt(process.version.slice(1), 10);
-      if (Number.isFinite(majorVersion) && majorVersion < requiredNode) {
-        problems.push(`Node.js ${process.version} is below the required >=${requiredNode}.0.0 (see package.json "engines").`);
+      if (!IS_DENO) {
+        const requiredNode = 22;
+        const majorVersion = parseInt(process.version.slice(1), 10);
+        if (Number.isFinite(majorVersion) && majorVersion < requiredNode) {
+          problems.push(`Node.js ${process.version} is below the required >=${requiredNode}.0.0 (see package.json "engines").`);
+        }
       }
       if (problems.length) {
         console.log('Issues found:');
