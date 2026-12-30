@@ -9,7 +9,7 @@
  */
 
 import { compile, parse } from '../src/zolto.js';
-import { createSuite, runSuites, assert, eq, contains, notContains, deepEq } from './runner.js';
+import { createSuite, runSuites, assert, eq, contains, notContains } from './runner.js';
 import { tokenizeMath, MT } from '../src/math-tokenizer.js';
 import { parseMath, parseMathRows } from '../src/math-parser.js';
 import { renderMathHTML, mathToPlainText, hasMathNodes } from '../src/math-renderer.js';

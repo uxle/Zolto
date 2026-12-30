@@ -47,15 +47,15 @@ export function createAnimationDef(name, props = [], meta = {}) {
   return {
     type:       ANIMATION_NODE_TYPES.ANIMATION_DEF,
     name:       String(name || ''),
-    duration:   meta.duration != null ? Number(meta.duration) : 300,
-    delay:      meta.delay != null ? Number(meta.delay) : 0,
+    duration:   meta.duration !== null && meta.duration !== undefined ? Number(meta.duration) : 300,
+    delay:      meta.delay !== null && meta.delay !== undefined ? Number(meta.delay) : 0,
     easing:     String(meta.easing || 'ease'),
-    iteration:  meta.iteration != null ? meta.iteration : 1,
+    iteration:  meta.iteration !== null && meta.iteration !== undefined ? meta.iteration : 1,
     direction:  String(meta.direction || 'normal'),
     fillMode:   String(meta.fillMode || 'both'),
     animType:   String(meta.animType || 'fade'),
     props:      Array.isArray(props) ? props : [],
-    stagger:    meta.stagger != null ? Number(meta.stagger) : null,
+    stagger:    meta.stagger !== null && meta.stagger !== undefined ? Number(meta.stagger) : null,
     reducedOk:  meta.reducedOk !== false,
   };
 }
@@ -96,8 +96,8 @@ export function createTransitionDef(properties = [], meta = {}) {
   return {
     type:       ANIMATION_NODE_TYPES.TRANSITION_DEF,
     properties: Array.isArray(properties) ? properties : [],
-    duration:   meta.duration != null ? Number(meta.duration) : 200,
-    delay:      meta.delay != null ? Number(meta.delay) : 0,
+    duration:   meta.duration !== null && meta.duration !== undefined ? Number(meta.duration) : 200,
+    delay:      meta.delay !== null && meta.delay !== undefined ? Number(meta.delay) : 0,
     easing:     String(meta.easing || 'ease'),
     trigger:    String(meta.trigger || 'entry'),
   };
@@ -118,8 +118,8 @@ export function createTimeline(steps = [], meta = {}) {
 export function createTimelineStep(content = '', meta = {}) {
   return {
     type:     ANIMATION_NODE_TYPES.ANIM_STEP,
-    delay:    meta.delay != null ? Number(meta.delay) : 0,
-    duration: meta.duration != null ? Number(meta.duration) : null,
+    delay:    meta.delay !== null && meta.delay !== undefined ? Number(meta.delay) : 0,
+    duration: meta.duration !== null && meta.duration !== undefined ? Number(meta.duration) : null,
     content:  String(content || ''),
     id:       meta.id || null,
     highlight: meta.highlight === true,
@@ -133,7 +133,7 @@ export function createRevealTrigger(targetId, meta = {}) {
     type:      ANIMATION_NODE_TYPES.REVEAL_TRIGGER,
     targetId:  String(targetId || ''),
     trigger:   String(meta.trigger || 'enter'),
-    threshold: meta.threshold != null ? Number(meta.threshold) : 0.2,
+    threshold: meta.threshold !== null && meta.threshold !== undefined ? Number(meta.threshold) : 0.2,
     animation: meta.animation || null,
     once:      meta.once !== false,
   };
@@ -172,7 +172,7 @@ export function createSlide(content = '', meta = {}) {
     content:     String(content || ''),
     notes:       Array.isArray(meta.notes) ? meta.notes : [],
     animations:  Array.isArray(meta.animations) ? meta.animations : [],
-    index:       meta.index != null ? Number(meta.index) : 0,
+    index:       meta.index !== null && meta.index !== undefined ? Number(meta.index) : 0,
   };
 }
 
@@ -183,7 +183,7 @@ export function createSpeakerNote(content = '', meta = {}) {
     type:    ANIMATION_NODE_TYPES.SPEAKER_NOTE,
     content: String(content || ''),
     cue:     meta.cue || null,
-    timing:  meta.timing != null ? Number(meta.timing) : null,
+    timing:  meta.timing !== null && meta.timing !== undefined ? Number(meta.timing) : null,
   };
 }
 
@@ -194,7 +194,7 @@ export function createAnimationTarget(targetId, animationName, meta = {}) {
     type:          ANIMATION_NODE_TYPES.ANIMATION_TARGET,
     targetId:      String(targetId || ''),
     animationName: String(animationName || ''),
-    delay:         meta.delay != null ? Number(meta.delay) : 0,
+    delay:         meta.delay !== null && meta.delay !== undefined ? Number(meta.delay) : 0,
     trigger:       String(meta.trigger || 'load'),
   };
 }
@@ -203,5 +203,5 @@ export function createAnimationTarget(targetId, animationName, meta = {}) {
 
 const _ALL = new Set(Object.values(ANIMATION_NODE_TYPES));
 export function isAnimationNode(node) {
-  return node != null && _ALL.has(node.type);
+  return node !== null && node !== undefined && _ALL.has(node.type);
 }

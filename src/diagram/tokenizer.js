@@ -100,7 +100,7 @@ export function tokenizeDiagram(sourceStr) {
       if (char === '"' || char === "'") {
         const quote = char;
         let strVal = '';
-        let startCol = col;
+        const startCol = col;
         i++; // skip quote
         col++;
         while (i < line.length && line[i] !== quote) {
@@ -132,7 +132,7 @@ export function tokenizeDiagram(sourceStr) {
       if (char === ',') { tokens.push({ type: TokenType.COMMA, value: ',', line: lineNum, column: col }); i++; col++; continue; }
 
       // Numbers
-      if (/[0-9]/.test(char) && (i === 0 || /[ \t=\[]/.test(line[i - 1]))) {
+      if (/[0-9]/.test(char) && (i === 0 || /[ \t=[]/.test(line[i - 1]))) {
         const numMatch = line.slice(i).match(/^-?\d+(?:\.\d+)?/);
         if (numMatch) {
           const numStr = numMatch[0];

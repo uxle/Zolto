@@ -11,19 +11,12 @@ import {
   createAnimationDef, createKeyframesDef, createKeyframeStep,
   createTimeline, createTimelineStep,
   createPresentation, createSlide, createSpeakerNote,
-  createRevealTrigger, createAnimationTarget,
+  createRevealTrigger,
   SLIDE_TYPES,
 } from './ast.js';
-import { parseDuration, isValidEasing } from './easing.js';
+import { parseDuration } from './easing.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function parseAttrInt(attrs, key, defaultVal) {
-  const v = attrs[key];
-  if (v === undefined || v === null) return defaultVal;
-  const n = parseInt(v, 10);
-  return isNaN(n) ? defaultVal : n;
-}
 
 function parseAttrFloat(attrs, key, defaultVal) {
   const v = attrs[key];
@@ -147,7 +140,6 @@ function parseTimeline(header, body) {
   let i = 0;
 
   while (i < lines.length) {
-    const line = lines[i].trimStart();
     const sm = stepRe.exec(lines[i]);
     if (sm) {
       const stepAttrsRaw = sm[1] || '';

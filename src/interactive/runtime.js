@@ -79,14 +79,13 @@ export function initZoltoInteractivity(root) {
     function gradeQuestion(q) {
       const kind = q.getAttribute('data-zl-question');
       const optionEls = q.querySelectorAll('.zl-option');
-      let earned = 0, possible = 1, answered = false;
+      let earned = 0, possible;
 
       if (kind === 'radio' || kind === 'truefalse') {
         possible = 1;
         const inputs = q.querySelectorAll('input[type="radio"]');
         let selected = null;
         inputs.forEach(inp => { if (inp.checked) selected = inp; });
-        answered = !!selected;
         const isCorrect = !!selected && selected.getAttribute('data-zl-correct') === 'true';
         if (isCorrect) earned = 1;
         optionEls.forEach(opt => {
@@ -102,7 +101,6 @@ export function initZoltoInteractivity(root) {
         const correctCount = inputs.filter(i => i.getAttribute('data-zl-correct') === 'true').length;
         possible = correctCount || 1;
         const selected = inputs.filter(i => i.checked);
-        answered = selected.length > 0;
         selected.forEach(inp => {
           if (inp.getAttribute('data-zl-correct') === 'true') earned++; else earned--;
         });
@@ -122,7 +120,6 @@ export function initZoltoInteractivity(root) {
         const expected = q.getAttribute('data-zl-answer') || '';
         const caseSensitive = q.hasAttribute('data-zl-case-sensitive');
         const raw = input ? input.value.trim() : '';
-        answered = raw.length > 0;
         const isCorrect = caseSensitive ? raw === expected.trim() : raw.toLowerCase() === expected.trim().toLowerCase();
         if (isCorrect) earned = 1;
         if (input) {
@@ -187,7 +184,7 @@ export function initZoltoInteractivity(root) {
   decks.forEach(deck => {
     const dataScript = deck.querySelector('[data-zl-deck-data]');
     let cards = [];
-    try { cards = dataScript ? JSON.parse(dataScript.textContent) : []; } catch (err) { cards = []; }
+    try { cards = dataScript ? JSON.parse(dataScript.textContent) : []; } catch { cards = []; }
     if (cards.length === 0) return;
 
     const cardInner = deck.querySelector('[data-zl-card]');

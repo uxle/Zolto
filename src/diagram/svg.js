@@ -19,7 +19,6 @@ export function escapeXml(str) {
  */
 export function buildSvgMarkers(theme, diagramId) {
   const edgeColor = theme.edgeColor;
-  const accentColor = theme.accentColor;
   const prefix = diagramId ? `${diagramId}-` : '';
 
   return `
@@ -54,7 +53,7 @@ export function renderNodeShape(node, pos, theme, diagramId) {
   const cx = x + width / 2;
   const cy = y + height / 2;
 
-  let shapeElement = '';
+  let shapeElement;
 
   if (shape === 'circle') {
     const r = Math.min(width, height) / 2;

@@ -54,7 +54,7 @@ export class HookEngine {
       this._hooks.set(name, []);
     }
     const list = this._hooks.get(name);
-    const priority = opts.priority != null ? Number(opts.priority) : 50;
+    const priority = opts.priority !== null && opts.priority !== undefined ? Number(opts.priority) : 50;
     const pluginName = opts.pluginName ? String(opts.pluginName) : 'anonymous';
 
     list.push({ pluginName, priority, fn });

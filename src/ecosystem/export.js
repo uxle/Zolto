@@ -4,7 +4,7 @@
  * Multi-format document exporter supporting HTML, SVG, PDF, JSON, Markdown, and Plain Text output.
  */
 
-import { compile, render, renderMathExpr, renderDiagram, renderChart, renderVector } from '../zolto.js';
+import { compile, render } from '../zolto.js';
 
 export class ExportPipeline {
   /**

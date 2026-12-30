@@ -11,7 +11,7 @@
  */
 
 import { compile, parse } from '../src/zolto.js';
-import { createSuite, runSuites, assert, eq, contains, notContains, deepEq } from './runner.js';
+import { createSuite, runSuites, assert, eq, contains, notContains } from './runner.js';
 import { parseAttrStr, extractChildren, KNOWN_DIRECTIVES } from '../src/directive-lexer.js';
 import { hasP3Directives, PHASE3_CSS } from '../src/directive-renderer.js';
 

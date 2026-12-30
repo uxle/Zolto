@@ -203,7 +203,7 @@ function renderUnary(n) {
 
 function renderBinary(n) {
   const [l, r] = n.children;
-  const opHtml = n.op == null ? '' : `<span class="zl-mo">${esc(n.op)}</span>`;
+  const opHtml = n.op === null || n.op === undefined ? '' : `<span class="zl-mo">${esc(n.op)}</span>`;
   return `<span class="zl-mrow">${render(l)}${opHtml}${render(r)}</span>`;
 }
 
@@ -234,8 +234,8 @@ function renderSubSup(n) {
 
 function renderDelim(n) {
   const cls = n.stretchy === false ? 'zl-delim' : 'zl-delim zl-delim-stretchy';
-  const open  = n.open  != null ? `<span class="zl-delim-open">${esc(n.open)}</span>`  : '';
-  const close = n.close != null ? `<span class="zl-delim-close">${esc(n.close)}</span>` : '';
+  const open  = n.open !== null && n.open !== undefined ? `<span class="zl-delim-open">${esc(n.open)}</span>` : '';
+  const close = n.close !== null && n.close !== undefined ? `<span class="zl-delim-close">${esc(n.close)}</span>` : '';
   return `<span class="${cls}">${open}${render(n.children[0])}${close}</span>`;
 }
 

@@ -19,7 +19,7 @@ export { INTERACTIVE_CSS, INTERACTIVE_NODE_TYPES, isInteractiveNode, renderInter
  * @param {object} [options]
  * @returns {{ nodes: object[], diagnostics: import('./diagnostics.js').InteractiveDiagnostics }}
  */
-export function parseInteractive(src, options = {}) {
+export function parseInteractive(src, _options = {}) {
   const nodes = parseInteractiveSource(src);
   const diagnostics = validateInteractiveNodes(nodes);
   return { nodes, diagnostics };

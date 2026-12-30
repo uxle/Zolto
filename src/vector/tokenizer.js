@@ -24,7 +24,7 @@ export const VectorTokenType = {
 };
 
 const RE_NUM_Y  = /-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
-const RE_WORD_Y = /#?[@a-zA-Z0-9_\-.\/:]+/y;
+const RE_WORD_Y = /#?[@a-zA-Z0-9_\-./:]+/y;
 const RE_OPEN_Y  = /@vector\b/iy;
 const RE_CLOSE_Y = /@\/vector\b/iy;
 

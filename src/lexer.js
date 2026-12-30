@@ -67,7 +67,7 @@ const RE = {
   BLOCKQUOTE:   /^(>+)[ \t]?(.*)/,
   UL_ITEM:      /^([ \t]*)[*+-][ \t]+(.*)/,
   OL_ITEM:      /^([ \t]*)(\d{1,9})([.)])[ \t]+(.*)/,
-  HTML_TAG:     /^<([A-Za-z][A-Za-z0-9-]*)(?:[ \t>\/]|$)/,
+  HTML_TAG:     /^<([A-Za-z][A-Za-z0-9-]*)(?:[ \t>/]|$)/,
   IMPORT:       /^@import[ \t]+['"]([^'"]+)['"][ \t]*$/,
   FOOTNOTE_DEF: /^\[\^([^\]]+)\]:[ \t]*(.*)/,
   // Phase 2
