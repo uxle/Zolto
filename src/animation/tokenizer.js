@@ -16,12 +16,37 @@ export const ATK = Object.freeze({
   EOF:        'eof',
 });
 
-const RE_DIRECTIVE  = /^@([\w-]+)(.*)?$/;
 const RE_PERCENT    = /^(\d{1,3})%\s*\{(.*)$/;
-const RE_PROP_ANIM  = /^([\w-]+)\s*:\s*(.+?)\s*->\s*(.+)$/;
 const RE_ATTR       = /([\w-]+)=(?:"([^"]*)"|'([^']*)'|(\S+))/g;
 const RE_QUOTED_DQ  = /^"([^"]*)"/;
 const RE_QUOTED_SQ  = /^'([^']*)'/;
+
+function isIdentChar(c) {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45;
+}
+
+function parseDirectiveLine(line) {
+  let end = 1;
+  while (end < line.length && isIdentChar(line.charCodeAt(end))) end++;
+  if (end === 1) return null;
+  return { name: line.slice(1, end).toLowerCase(), rest: line.slice(end).trim() };
+}
+
+function parsePropAnimLine(line) {
+  const colonIdx = line.indexOf(':');
+  if (colonIdx <= 0) return null;
+  const prop = line.slice(0, colonIdx).trimEnd();
+  if (!prop) return null;
+  for (let k = 0; k < prop.length; k++) {
+    if (!isIdentChar(prop.charCodeAt(k))) return null;
+  }
+  const arrowIdx = line.indexOf('->', colonIdx + 1);
+  if (arrowIdx === -1) return null;
+  const from = line.slice(colonIdx + 1, arrowIdx).trim();
+  const to = line.slice(arrowIdx + 2).trim();
+  if (!from || !to) return null;
+  return { prop, from, to };
+}
 
 /**
  * Parse a key=value attribute string into an object.
@@ -64,10 +89,9 @@ export function tokenizeAnimation(src) {
 
     // @directive ...
     if (c0 === 64) {
-      const dm = RE_DIRECTIVE.exec(line);
+      const dm = parseDirectiveLine(line);
       if (dm) {
-        const name  = dm[1].toLowerCase();
-        const rest  = (dm[2] || '').trim();
+        const { name, rest } = dm;
         const attrs = parseAttrs(rest);
         let quoted = null;
         if (rest) {
@@ -109,9 +133,9 @@ export function tokenizeAnimation(src) {
 
     // prop: from -> to
     if (line.indexOf('->') !== -1) {
-      const am = RE_PROP_ANIM.exec(line);
+      const am = parsePropAnimLine(line);
       if (am) {
-        tokens.push({ type: ATK.PROP_LINE, prop: am[1], from: am[2].trim(), to: am[3].trim() });
+        tokens.push({ type: ATK.PROP_LINE, prop: am.prop, from: am.from, to: am.to });
         continue;
       }
     }

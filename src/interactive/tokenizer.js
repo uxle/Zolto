@@ -167,14 +167,27 @@ const BLOCK_OPENERS = new Set([
 ]);
 export { BLOCK_OPENERS };
 
-const RE_TASK_OPEN  = /^\[ \]\s+(.+)$/;
-const RE_TASK_DONE  = /^\[x\]\s+(.+)$/i;
-const RE_MATCH_PAIR = /^(.+?)\s*->\s*(.+)$/;
-const RE_DIRECTIVE  = /^@([\w-]+)\s*(.*)$/;
-const RE_PROP       = /^(label|placeholder|value|min|max|step|rows|help|error|answer|difficulty|tags|front|back|aria|description)\s+(.+)$/i;
 const RE_MOD        = /^(required|disabled|loading|multi|searchable|anonymous|shuffle|casesensitive)$/i;
 const RE_RANGE      = /^(-?\d+)\.\.(-?\d+)(?:\s+step\s+(-?\d+))?$/;
 const RE_NUMBER     = /^-?\d+(\.\d+)?$/;
+const PROP_KEYS     = new Set([
+  'label', 'placeholder', 'value', 'min', 'max', 'step', 'rows', 'help',
+  'error', 'answer', 'difficulty', 'tags', 'front', 'back', 'aria', 'description',
+]);
+
+function isWordOrDash(c) {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45;
+}
+
+function parseTaskRest(line) {
+  if (line.length < 4) return null;
+  let k = 3;
+  const c3 = line.charCodeAt(k);
+  if (c3 !== 32 && c3 !== 9) return null;
+  while (k < line.length && (line.charCodeAt(k) === 32 || line.charCodeAt(k) === 9)) k++;
+  if (k >= line.length) return null;
+  return line.slice(k).trim();
+}
 
 function getLeadingIndent(raw) {
   let k = 0;
@@ -209,25 +222,30 @@ export function tokenizeInteractive(src) {
     const c0 = line.charCodeAt(0);
 
     // Task item: [ ] text or [x] text
-    if (c0 === 91) { // '['
-      const taskOpen = RE_TASK_OPEN.exec(line);
-      if (taskOpen) {
-        tokens.push({ type: TK.TASK_ITEM_OPEN, value: taskOpen[1].trim(), line: lineNum, indent: getLeadingIndent(raw) });
-        continue;
-      }
-      const taskDone = RE_TASK_DONE.exec(line);
-      if (taskDone) {
-        tokens.push({ type: TK.TASK_ITEM_DONE, value: taskDone[1].trim(), line: lineNum, indent: getLeadingIndent(raw) });
-        continue;
+    if (c0 === 91 && line.length >= 4 && line.charCodeAt(2) === 93) {
+      const c1 = line.charCodeAt(1);
+      if (c1 === 32) {
+        const val = parseTaskRest(line);
+        if (val) {
+          tokens.push({ type: TK.TASK_ITEM_OPEN, value: val, line: lineNum, indent: getLeadingIndent(raw) });
+          continue;
+        }
+      } else if (c1 === 120 || c1 === 88) {
+        const val = parseTaskRest(line);
+        if (val) {
+          tokens.push({ type: TK.TASK_ITEM_DONE, value: val, line: lineNum, indent: getLeadingIndent(raw) });
+          continue;
+        }
       }
     }
 
     // Directive: @keyword [rest]
     if (c0 === 64) { // '@'
-      const directiveM = RE_DIRECTIVE.exec(line);
-      if (directiveM) {
-        const kw = directiveM[1].toLowerCase();
-        const rest = directiveM[2].trim();
+      let end = 1;
+      while (end < line.length && isWordOrDash(line.charCodeAt(end))) end++;
+      if (end > 1) {
+        const kw = line.slice(1, end).toLowerCase();
+        const rest = line.slice(end).trim();
         const kwType = KEYWORD_MAP[kw];
         if (kwType) tokens.push({ type: kwType, value: rest || null, line: lineNum });
         else tokens.push({ type: TK.TEXT, value: line, line: lineNum });
@@ -235,12 +253,16 @@ export function tokenizeInteractive(src) {
       }
     }
 
-    // Match pair: Left -> Right (only check when '->' exists)
-    if (line.indexOf('->') !== -1) {
-      const matchPair = RE_MATCH_PAIR.exec(line);
-      if (matchPair) {
-        tokens.push({ type: TK.MATCH_PAIR, value: null, left: matchPair[1].trim(), right: matchPair[2].trim(), line: lineNum });
-        continue;
+    // Match pair: Left -> Right
+    {
+      const arrowIdx = line.indexOf('->');
+      if (arrowIdx > 0) {
+        const left = line.slice(0, arrowIdx).trim();
+        const right = line.slice(arrowIdx + 2).trim();
+        if (left && right) {
+          tokens.push({ type: TK.MATCH_PAIR, value: null, left, right, line: lineNum });
+          continue;
+        }
       }
     }
 
@@ -284,13 +306,19 @@ export function tokenizeInteractive(src) {
         tokens.push({ type: TK.CLOSE_BRACE, value: null, line: lineNum });
         continue;
       }
-      const sp = line.indexOf(' ');
-      if (sp !== -1 || line.indexOf('\t') !== -1) {
-        const propM = RE_PROP.exec(line);
-        if (propM) {
-          const propType = KEYWORD_MAP[propM[1].toLowerCase()];
-          tokens.push({ type: propType, value: stripQuotes(propM[2].trim()), line: lineNum });
-          continue;
+      let sp = -1;
+      for (let k = 0; k < line.length; k++) {
+        const cc = line.charCodeAt(k);
+        if (cc === 32 || cc === 9) { sp = k; break; }
+      }
+      if (sp !== -1) {
+        const key = line.slice(0, sp).toLowerCase();
+        if (PROP_KEYS.has(key)) {
+          const rest = line.slice(sp + 1).trim();
+          if (rest) {
+            tokens.push({ type: KEYWORD_MAP[key], value: stripQuotes(rest), line: lineNum });
+            continue;
+          }
         }
       } else {
         const modM = RE_MOD.exec(line);

@@ -16,7 +16,7 @@
 import { parseDirective } from './directives.js';
 import * as AST            from './ast.js';
 import { CALLOUT_TYPES }   from './ast.js';
-import { tokenize, T }     from './lexer.js';
+import { tokenize, T, isTableSep } from './lexer.js';
 import { parseInline }     from './inline-parser.js';
 import { parseSimpleYaml, parseCodeMeta } from './tokenizer.js';
 import { parseAttrStr }    from './directive-lexer.js';
@@ -30,15 +30,12 @@ import { parseAnimationSource }   from './animation/parser.js';
 import { parsePluginManifestBlock } from './plugin/manifest.js';
 
 // Pre-compiled regexes
-const RE_HEADING_ATTR = /^(.*?)\s*\{([^}]+)\}\s*$/;
 const RE_ATTR_ID      = /#([\w-]+)/;
 const RE_ATTR_CLASS   = /\.([\w-]+)/g;
 const STANDALONE_IMG  = /^!\[([^\]]*)\]\((\S+?)(?:\s+"([^"]+)")?\)\s*$/;
-const RE_CALLOUT      = /^\[!([\w]+)\](?:[ \t]+(.+))?$/;
 const RE_TASK_ITEM    = /^\[([xX ])\][ \t]+(.*)/;
 const RE_UL           = /^([ \t]*)[*+-][ \t]+(.*)/;
 const RE_OL           = /^([ \t]*)(\d{1,9})([.)])[ \t]+(.*)/;
-const RE_SEP          = /^\|?[ \t]*:?-{1,}:?[ \t]*(?:\|[ \t]*:?-{1,}:?[ \t]*)*\|?[ \t]*$/;
 
 const MULTI_LINE_ENVS = new Set(['align', 'gather']);
 
@@ -175,19 +172,22 @@ function parseHeading(tok, ctx) {
 }
 
 function extractHeadingAttrs(rawText) {
-  if (rawText.indexOf('{') === -1) {
-    return { text: rawText.trim(), id: null, classes: [] };
+  const trimmed = rawText.trim();
+  if (trimmed.length < 3 || trimmed.charCodeAt(trimmed.length - 1) !== 125) {
+    return { text: trimmed, id: null, classes: [] };
   }
-  const m = RE_HEADING_ATTR.exec(rawText);
-  if (!m) return { text: rawText.trim(), id: null, classes: [] };
-  const attrStr = m[2];
+  const openIdx = trimmed.lastIndexOf('{');
+  if (openIdx === -1 || openIdx === trimmed.length - 2) {
+    return { text: trimmed, id: null, classes: [] };
+  }
+  const attrStr = trimmed.slice(openIdx + 1, -1);
   const idMatch = RE_ATTR_ID.exec(attrStr);
   const id = idMatch ? idMatch[1] : null;
   const classes = [];
   RE_ATTR_CLASS.lastIndex = 0;
   let cm;
   while ((cm = RE_ATTR_CLASS.exec(attrStr)) !== null) classes.push(cm[1]);
-  return { text: m[1].trim(), id, classes };
+  return { text: trimmed.slice(0, openIdx).trim(), id, classes };
 }
 
 // ─── Paragraph (Phase 2: figure detection) ────────────────────────────────────
@@ -229,12 +229,28 @@ function parseBlockquote(tok, ctx) {
   const firstLine = (firstNL === -1 ? content : content.slice(0, firstNL)).trim();
 
   if (firstLine.charCodeAt(0) === 91 && firstLine.charCodeAt(1) === 33) { // '[!'
-    const calloutM = RE_CALLOUT.exec(firstLine);
-    if (calloutM) {
-      const cType = calloutM[1].toLowerCase();
-      if (CALLOUT_TYPES.has(cType)) {
-        const innerSrc = firstNL === -1 ? '' : content.slice(firstNL + 1).trim();
-        return AST.callout(cType, parseInnerBlocks(innerSrc, ctx), { title: calloutM[2] ?? null });
+    const closeIdx = firstLine.indexOf(']', 2);
+    if (closeIdx > 2) {
+      let validWord = true;
+      for (let k = 2; k < closeIdx; k++) {
+        const ch = firstLine.charCodeAt(k);
+        if (!((ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57) || ch === 95)) {
+          validWord = false;
+          break;
+        }
+      }
+      if (validWord) {
+        let afterIdx = closeIdx + 1;
+        const afterOk = afterIdx >= firstLine.length || firstLine.charCodeAt(afterIdx) === 32 || firstLine.charCodeAt(afterIdx) === 9;
+        if (afterOk) {
+          const cType = firstLine.slice(2, closeIdx).toLowerCase();
+          if (CALLOUT_TYPES.has(cType)) {
+            while (afterIdx < firstLine.length && (firstLine.charCodeAt(afterIdx) === 32 || firstLine.charCodeAt(afterIdx) === 9)) afterIdx++;
+            const title = afterIdx < firstLine.length ? firstLine.slice(afterIdx) : null;
+            const innerSrc = firstNL === -1 ? '' : content.slice(firstNL + 1).trim();
+            return AST.callout(cType, parseInnerBlocks(innerSrc, ctx), { title });
+          }
+        }
       }
     }
   }
@@ -374,7 +390,7 @@ function parseTable(tok, ctx) {
   const rows = tok.rows;
   let sepIdx = -1;
   for (let i = 0; i < rows.length; i++) {
-    if (RE_SEP.test(rows[i])) { sepIdx = i; break; }
+    if (isTableSep(rows[i])) { sepIdx = i; break; }
   }
   if (sepIdx < 1) return AST.paragraph(parseInline(rows.join(' '), ctx));
 

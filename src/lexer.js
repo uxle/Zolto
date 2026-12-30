@@ -67,10 +67,8 @@ const RE = {
   BLOCKQUOTE:   /^(>+)[ \t]?(.*)/,
   UL_ITEM:      /^([ \t]*)[*+-][ \t]+(.*)/,
   OL_ITEM:      /^([ \t]*)(\d{1,9})([.)])[ \t]+(.*)/,
-  TABLE_SEP:    /^\|?[ \t]*:?-{1,}:?[ \t]*(?:\|[ \t]*:?-{1,}:?[ \t]*)*\|?[ \t]*$/,
   HTML_TAG:     /^<([A-Za-z][A-Za-z0-9-]*)(?:[ \t>\/]|$)/,
   IMPORT:       /^@import[ \t]+['"]([^'"]+)['"][ \t]*$/,
-  VAR_DEF:      /^@var[ \t]+([\w$][\w$-]*)[ \t]*=[ \t]*(.+)$/,
   FOOTNOTE_DEF: /^\[\^([^\]]+)\]:[ \t]*(.*)/,
   // Phase 2
   ADMON_OPEN:   /^\[([a-zA-Z]+)(?:[ \t]+title=["']([^"']+)["'])?\][ \t]*$/,
@@ -78,29 +76,122 @@ const RE = {
   REF_DEF:      /^\[([^\]^/\s][^\]]*)\]:[ \t]+(\S+)(?:[ \t]+"([^"]*)")?[ \t]*$/,
   DEFLIST_ITEM: /^:[ \t]+(.+)/,
   CAPTION:      /^(?:Table|Caption|Figure):[ \t]+(.+)$/i,
-  // Pre-compiled @block openers & closers
-  MATH_OPEN:       /^[ \t]*@math(?:\s+(.*))?\s*$/,
+  // Pre-compiled @block closers
   MATH_CLOSE:      /^[ \t]*@\/math\s*$/,
-  DIAGRAM_OPEN:    /^[ \t]*@diagram(?:\s+(.*))?\s*$/,
   DIAGRAM_CLOSE:   /^[ \t]*@\/diagram\s*$/,
-  CHART_OPEN:      /^[ \t]*@chart(?:\s+(.*))?\s*$/,
   CHART_CLOSE:     /^[ \t]*@\/chart\s*$/,
-  VECTOR_OPEN:     /^[ \t]*@vector(?:\s+(.*))?\s*$/,
   VECTOR_CLOSE:    /^[ \t]*@\/vector\s*$/,
-  PLUGIN_OPEN:     /^[ \t]*@plugin(?:\s+.*)?\s*$/,
   PLUGIN_CLOSE:    /^[ \t]*@\/plugin\s*$/,
-  LAYOUT_OPEN:     /^[ \t]*@(layout|grid|flex|stack|canvas|pages|presentation)(?:\s+(.*))?\s*$/,
-  INTERACT_OPEN:   /^[ \t]*@(interactive|form|quiz|deck|poll|tasks|state|shared)(?:[\s{].*)?\s*$/,
-  ANIM_OPEN:       /^[ \t]*@(animate|keyframes|slides|anim-timeline)(?:\s+.*)?\s*$/,
-  GENERIC_DIR:     /^[ \t]*@([a-z][a-z0-9-]*)(.*)$/,
   PARA_MATH_INT:   /^@math(?:\s|$)/,
   PARA_DIR_INT:    /^@([a-z][a-z0-9-]*)(?:\s|$)/,
   INDENT_STRIP_4:  /^[ \t]{1,4}/,
   BQ_STRIP:        /^>+[ \t]?/,
   DEF_STRIP:       /^:[ \t]+/,
-  COMMENT_HEAD:    /^<!--\s?/,
-  COMMENT_TAIL:    /\s?-->$/,
 };
+
+const LAYOUT_TAGS = new Set(['layout', 'grid', 'flex', 'stack', 'canvas', 'pages', 'presentation']);
+const INTERACT_TAGS = new Set(['interactive', 'form', 'quiz', 'deck', 'poll', 'tasks', 'state', 'shared']);
+const ANIM_TAGS = new Set(['animate', 'keyframes', 'slides', 'anim-timeline']);
+
+function isVarStart(c) {
+  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 95 || c === 36;
+}
+
+function isVarChar(c) {
+  return isVarStart(c) || c === 45;
+}
+
+function parseVarDef(line) {
+  if (!line.startsWith('@var')) return null;
+  let k = 4;
+  if (k >= line.length) return null;
+  const c4 = line.charCodeAt(k);
+  if (c4 !== 32 && c4 !== 9) return null;
+  while (k < line.length && (line.charCodeAt(k) === 32 || line.charCodeAt(k) === 9)) k++;
+  if (k >= line.length || !isVarStart(line.charCodeAt(k))) return null;
+  const nameStart = k;
+  k++;
+  while (k < line.length && isVarChar(line.charCodeAt(k))) k++;
+  const name = line.slice(nameStart, k);
+  while (k < line.length && (line.charCodeAt(k) === 32 || line.charCodeAt(k) === 9)) k++;
+  if (k >= line.length || line.charCodeAt(k) !== 61) return null; // '='
+  k++;
+  while (k < line.length && (line.charCodeAt(k) === 32 || line.charCodeAt(k) === 9)) k++;
+  const val = line.slice(k).trim();
+  if (!val) return null;
+  return { name, value: val };
+}
+
+function isAtTagChar(c) {
+  return (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 45;
+}
+
+function parseAtHeader(line, fn) {
+  const len = line.length;
+  let k = fn + 1;
+  if (k >= len) return null;
+  const first = line.charCodeAt(k);
+  if (first < 97 || first > 122) return null; // 'a'-'z'
+  const start = k;
+  k++;
+  while (k < len && isAtTagChar(line.charCodeAt(k))) k++;
+  const after = k < len ? line.charCodeAt(k) : -1;
+  return {
+    tag: line.slice(start, k),
+    after,
+    rest: k < len ? line.slice(k).trim() : '',
+  };
+}
+
+function stripHtmlComment(raw) {
+  let s = raw;
+  if (s.startsWith('<!--')) {
+    s = s.slice(4);
+    if (s.length > 0 && (s.charCodeAt(0) === 32 || s.charCodeAt(0) === 9 || s.charCodeAt(0) === 10)) {
+      s = s.slice(1);
+    }
+  }
+  if (s.endsWith('--!>')) s = s.slice(0, -4);
+  else if (s.endsWith('-->')) s = s.slice(0, -3);
+  if (s.length > 0 && (s.charCodeAt(s.length - 1) === 32 || s.charCodeAt(s.length - 1) === 9 || s.charCodeAt(s.length - 1) === 10)) {
+    s = s.slice(0, -1);
+  }
+  return s.trim();
+}
+
+/**
+ * O(N) table separator row check (no backtracking regex).
+ */
+export function isTableSep(line) {
+  const s = line;
+  let start = 0;
+  let end = s.length;
+  while (start < end && (s.charCodeAt(start) === 32 || s.charCodeAt(start) === 9)) start++;
+  while (end > start && (s.charCodeAt(end - 1) === 32 || s.charCodeAt(end - 1) === 9)) end--;
+  if (start >= end) return false;
+  if (s.charCodeAt(start) === 124) start++; // leading '|'
+  if (end > start && s.charCodeAt(end - 1) === 124) end--; // trailing '|'
+  if (start >= end) return false;
+
+  let pos = start;
+  while (pos <= end) {
+    let pipe = s.indexOf('|', pos);
+    if (pipe === -1 || pipe > end) pipe = end;
+    let cs = pos;
+    let ce = pipe;
+    while (cs < ce && (s.charCodeAt(cs) === 32 || s.charCodeAt(cs) === 9)) cs++;
+    while (ce > cs && (s.charCodeAt(ce - 1) === 32 || s.charCodeAt(ce - 1) === 9)) ce--;
+    if (cs < ce && s.charCodeAt(cs) === 58) cs++; // optional ':'
+    if (ce > cs && s.charCodeAt(ce - 1) === 58) ce--; // optional ':'
+    if (cs >= ce) return false;
+    for (let k = cs; k < ce; k++) {
+      if (s.charCodeAt(k) !== 45) return false; // '-'
+    }
+    if (pipe === end) break;
+    pos = pipe + 1;
+  }
+  return true;
+}
 
 const BLOCK_TAGS = new Set([
   'address','article','aside','base','basefont','blockquote','body','caption',
@@ -284,7 +375,7 @@ function canInterruptParagraph(l, hasLines) {
     case 126: // ~
       return RE.HR.test(l.trim()) || RE.FENCE_OPEN.test(l);
     case 64: { // @
-      if (RE.IMPORT.test(l) || RE.VAR_DEF.test(l)) return true;
+      if (RE.IMPORT.test(l) || parseVarDef(l) !== null) return true;
       if (hasLines) {
         if (RE.PARA_MATH_INT.test(l)) return true;
         const dm = RE.PARA_DIR_INT.exec(l);
@@ -374,14 +465,14 @@ export function tokenize(src, options = {}) {
       let closed = false;
       while (i < len) {
         raw += (i > start ? '\n' : '') + lines[i];
-        if (raw.indexOf('-->') !== -1) { closed = true; i++; break; }
+        if (raw.indexOf('-->') !== -1 || raw.indexOf('--!>') !== -1) { closed = true; i++; break; }
         i++;
       }
       if (!closed) err('Unclosed comment');
       tokens.push({
         type:  T.COMMENT,
         raw,
-        value: raw.replace(RE.COMMENT_HEAD, '').replace(RE.COMMENT_TAIL, '').trim(),
+        value: stripHtmlComment(raw),
       });
       continue;
     }
@@ -395,117 +486,121 @@ export function tokenize(src, options = {}) {
         const imp = RE.IMPORT.exec(line);
         if (imp) { tokens.push({ type: T.IMPORT, raw: line, path: imp[1] }); i++; continue; }
 
-        const vdef = RE.VAR_DEF.exec(line);
-        if (vdef) { tokens.push({ type: T.VARIABLE_DEF, raw: line, name: vdef[1], value: vdef[2].trim() }); i++; continue; }
+        const vdef = parseVarDef(line);
+        if (vdef) { tokens.push({ type: T.VARIABLE_DEF, raw: line, name: vdef.name, value: vdef.value }); i++; continue; }
       }
 
-      const c1 = line.charCodeAt(fn + 1);
+      const hdr = parseAtHeader(line, fn);
+      if (hdr) {
+        const { tag, after, rest } = hdr;
+        const isStdBoundary = after === -1 || after === 32 || after === 9;
+        const isIntBoundary = isStdBoundary || after === 123; // '{'
 
-      // @math
-      if (c1 === 109) { // 'm'
-        const mm = RE.MATH_OPEN.exec(line);
-        if (mm) {
-          const startLine = i;
-          const scan = scanRawBlock(lines, i, RE.MATH_CLOSE);
-          i = scan.nextI;
-          if (!scan.closed) err('Unclosed @math block (missing @/math)');
-          tokens.push({
-            type:    T.MATH_BLOCK,
-            raw:     lines.slice(startLine, i).join('\n'),
-            config:  (mm[1] ?? '').trim(),
-            content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
-          });
-          continue;
-        }
-      }
-
-      // @diagram
-      if (c1 === 100) { // 'd'
-        const dm = RE.DIAGRAM_OPEN.exec(line);
-        if (dm) {
-          const startLine = i;
-          const scan = scanRawBlock(lines, i, RE.DIAGRAM_CLOSE);
-          i = scan.nextI;
-          if (!scan.closed) err('Unclosed @diagram block (missing @/diagram)');
-          tokens.push({
-            type:    T.DIAGRAM_BLOCK,
-            raw:     lines.slice(startLine, i).join('\n'),
-            header:  (dm[1] ?? '').trim(),
-            content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
-          });
-          continue;
-        }
-      }
-
-      // @chart
-      if (c1 === 99) { // 'c'
-        const dm = RE.CHART_OPEN.exec(line);
-        if (dm) {
-          const startLine = i;
-          const scan = scanRawBlock(lines, i, RE.CHART_CLOSE);
-          i = scan.nextI;
-          if (!scan.closed) err('Unclosed @chart block (missing @/chart)');
-          tokens.push({
-            type:    T.CHART_BLOCK,
-            raw:     lines.slice(startLine, i).join('\n'),
-            header:  (dm[1] ?? '').trim(),
-            content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
-          });
-          continue;
-        }
-      }
-
-      // @vector
-      if (c1 === 118) { // 'v'
-        const dm = RE.VECTOR_OPEN.exec(line);
-        if (dm) {
-          const startLine = i;
-          const scan = scanRawBlock(lines, i, RE.VECTOR_CLOSE);
-          i = scan.nextI;
-          if (!scan.closed) err('Unclosed @vector block (missing @/vector)');
-          tokens.push({
-            type:    T.VECTOR_BLOCK,
-            raw:     lines.slice(startLine, i).join('\n'),
-            header:  (dm[1] ?? '').trim(),
-            content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
-          });
-          continue;
-        }
-      }
-
-      // @layout / @grid / @flex / @stack / @canvas / @pages / @presentation
-      {
-        const dm = RE.LAYOUT_OPEN.exec(line);
-        if (dm) {
-          const tag = dm[1].toLowerCase();
-          let configStr = (dm[2] ?? '').trim();
-          const startLine = i;
-          let qCount = countQuotes(configStr);
-          while (qCount % 2 !== 0 && i + 1 < len) {
-            i++;
-            const nextTrim = lines[i].trim();
-            configStr += '\n' + nextTrim;
-            qCount += countQuotes(nextTrim);
+        if (isStdBoundary) {
+          if (tag === 'math') {
+            const startLine = i;
+            const scan = scanRawBlock(lines, i, RE.MATH_CLOSE);
+            i = scan.nextI;
+            if (!scan.closed) err('Unclosed @math block (missing @/math)');
+            tokens.push({
+              type:    T.MATH_BLOCK,
+              raw:     lines.slice(startLine, i).join('\n'),
+              config:  rest,
+              content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
+            });
+            continue;
           }
-          const scan = scanNestedBlock(lines, i, tag, false);
-          i = scan.nextI;
-          if (!scan.closed) err(`Unclosed @${tag} block (missing @/${tag})`);
-          tokens.push({
-            type:    T.LAYOUT_BLOCK,
-            tag,
-            raw:     lines.slice(startLine, i).join('\n'),
-            header:  `@${tag} ${configStr}`,
-            content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
-          });
-          continue;
+          if (tag === 'diagram') {
+            const startLine = i;
+            const scan = scanRawBlock(lines, i, RE.DIAGRAM_CLOSE);
+            i = scan.nextI;
+            if (!scan.closed) err('Unclosed @diagram block (missing @/diagram)');
+            tokens.push({
+              type:    T.DIAGRAM_BLOCK,
+              raw:     lines.slice(startLine, i).join('\n'),
+              header:  rest,
+              content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
+            });
+            continue;
+          }
+          if (tag === 'chart') {
+            const startLine = i;
+            const scan = scanRawBlock(lines, i, RE.CHART_CLOSE);
+            i = scan.nextI;
+            if (!scan.closed) err('Unclosed @chart block (missing @/chart)');
+            tokens.push({
+              type:    T.CHART_BLOCK,
+              raw:     lines.slice(startLine, i).join('\n'),
+              header:  rest,
+              content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
+            });
+            continue;
+          }
+          if (tag === 'vector') {
+            const startLine = i;
+            const scan = scanRawBlock(lines, i, RE.VECTOR_CLOSE);
+            i = scan.nextI;
+            if (!scan.closed) err('Unclosed @vector block (missing @/vector)');
+            tokens.push({
+              type:    T.VECTOR_BLOCK,
+              raw:     lines.slice(startLine, i).join('\n'),
+              header:  rest,
+              content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
+            });
+            continue;
+          }
+          if (LAYOUT_TAGS.has(tag)) {
+            let configStr = rest;
+            const startLine = i;
+            let qCount = countQuotes(configStr);
+            while (qCount % 2 !== 0 && i + 1 < len) {
+              i++;
+              const nextTrim = lines[i].trim();
+              configStr += '\n' + nextTrim;
+              qCount += countQuotes(nextTrim);
+            }
+            const scan = scanNestedBlock(lines, i, tag, false);
+            i = scan.nextI;
+            if (!scan.closed) err(`Unclosed @${tag} block (missing @/${tag})`);
+            tokens.push({
+              type:    T.LAYOUT_BLOCK,
+              tag,
+              raw:     lines.slice(startLine, i).join('\n'),
+              header:  `@${tag} ${configStr}`,
+              content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
+            });
+            continue;
+          }
+          if (ANIM_TAGS.has(tag)) {
+            const startLine = i;
+            const headerLine = line;
+            const scan = scanNestedBlock(lines, i, tag, false);
+            i = scan.nextI;
+            if (!scan.closed) err(`Unclosed @${tag} block (missing @/${tag})`);
+            tokens.push({
+              type:    T.ANIMATION_BLOCK,
+              tag,
+              raw:     lines.slice(startLine, i).join('\n'),
+              header:  headerLine,
+              content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
+            });
+            continue;
+          }
+          if (tag === 'plugin') {
+            const startLine = i;
+            const scan = scanRawBlock(lines, i, RE.PLUGIN_CLOSE);
+            i = scan.nextI;
+            if (!scan.closed) err('Unclosed @plugin block (missing @/plugin)');
+            tokens.push({
+              type:    T.PLUGIN_BLOCK,
+              raw:     lines.slice(startLine, i).join('\n'),
+              content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
+            });
+            continue;
+          }
         }
-      }
 
-      // @interactive / @form / @quiz / @deck / @poll / @tasks / @state / @shared
-      {
-        const dm = RE.INTERACT_OPEN.exec(line);
-        if (dm) {
-          const tag = dm[1].toLowerCase();
+        if (isIntBoundary && INTERACT_TAGS.has(tag)) {
           const startLine = i;
           const scan = scanNestedBlock(lines, i, tag, true);
           i = scan.nextI;
@@ -519,51 +614,10 @@ export function tokenize(src, options = {}) {
           });
           continue;
         }
-      }
 
-      // @animate / @keyframes / @slides / @anim-timeline
-      if (c1 === 97 || c1 === 107 || c1 === 115) { // 'a', 'k', 's'
-        const dm = RE.ANIM_OPEN.exec(line);
-        if (dm) {
-          const tag = dm[1].toLowerCase();
-          const startLine = i;
-          const headerLine = line;
-          const scan = scanNestedBlock(lines, i, tag, false);
-          i = scan.nextI;
-          if (!scan.closed) err(`Unclosed @${tag} block (missing @/${tag})`);
-          tokens.push({
-            type:    T.ANIMATION_BLOCK,
-            tag,
-            raw:     lines.slice(startLine, i).join('\n'),
-            header:  headerLine,
-            content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
-          });
-          continue;
-        }
-      }
-
-      // @plugin
-      if (c1 === 112) { // 'p'
-        const dm = RE.PLUGIN_OPEN.exec(line);
-        if (dm) {
-          const startLine = i;
-          const scan = scanRawBlock(lines, i, RE.PLUGIN_CLOSE);
-          i = scan.nextI;
-          if (!scan.closed) err('Unclosed @plugin block (missing @/plugin)');
-          tokens.push({
-            type:    T.PLUGIN_BLOCK,
-            raw:     lines.slice(startLine, i).join('\n'),
-            content: lines.slice(scan.bodyStart, scan.bodyEnd).join('\n'),
-          });
-          continue;
-        }
-      }
-
-      // Generic Phase 3 / plugin directive
-      {
-        const dm = RE.GENERIC_DIR.exec(line);
-        if (dm && (KNOWN_DIRECTIVES.has(dm[1]) || options?.registry?.directives?.hasDirective(dm[1]))) {
-          const { tok, nextI } = lexDirective(lines, i, dm[1], dm[2].trim());
+        // Generic Phase 3 / plugin directive
+        if (KNOWN_DIRECTIVES.has(tag) || options?.registry?.directives?.hasDirective(tag)) {
+          const { tok, nextI } = lexDirective(lines, i, tag, rest);
           tokens.push(tok);
           i = nextI;
           continue;
@@ -771,11 +825,11 @@ export function tokenize(src, options = {}) {
     if (fn === 0 && c === 124) {
       const startLine = i;
       i++;
-      while (i < len && (lines[i].charCodeAt(0) === 124 || RE.TABLE_SEP.test(lines[i]))) {
+      while (i < len && (lines[i].charCodeAt(0) === 124 || isTableSep(lines[i]))) {
         i++;
       }
       const rawLines = lines.slice(startLine, i);
-      const hasSep = rawLines.length >= 2 && rawLines.some(r => RE.TABLE_SEP.test(r));
+      const hasSep = rawLines.length >= 2 && rawLines.some(isTableSep);
       if (hasSep) {
         let caption = null;
         const prevIdx = lastRealIndex(tokens);

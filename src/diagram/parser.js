@@ -25,7 +25,14 @@ const KEYWORD_SHAPES = Object.freeze({
   [TokenType.COMPONENT_KW]: 'component',
 });
 
-const RE_TRAIL_CLOSE = /\n?\s*@\/diagram\s*$/;
+function stripTrailingDiagramClose(str) {
+  const lastNL = str.lastIndexOf('\n');
+  const lastLine = lastNL === -1 ? str : str.slice(lastNL + 1);
+  if (lastLine.trim() === '@/diagram') {
+    return lastNL === -1 ? '' : str.slice(0, lastNL);
+  }
+  return str;
+}
 
 /**
  * Parses directive header line: e.g. "flowchart id=\"auth-flow\" theme=\"dark\" layout=\"hierarchical\""
@@ -67,7 +74,7 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
   }
 
   if (cleanBody.indexOf('@/diagram') !== -1) {
-    cleanBody = cleanBody.replace(RE_TRAIL_CLOSE, '');
+    cleanBody = stripTrailingDiagramClose(cleanBody);
   }
 
   const diagnostics = new DiagramDiagnostics();
