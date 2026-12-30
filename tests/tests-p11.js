@@ -9,7 +9,6 @@
 import { parseAnimation, renderAnimation, validateAnimation, compile } from '../src/zolto.js';
 import { isValidEasing, isValidDuration, resolveEasing, parseDuration } from '../src/animation/easing.js';
 import { keyframesToCSS, builtinKeyframesCSS, BUILTIN_KEYFRAMES } from '../src/animation/keyframes.js';
-import { parseAnimationSource } from '../src/animation/parser.js';
 import { AnimationDiagnostics } from '../src/animation/diagnostics.js';
 import { generateSlideOutline } from '../src/animation/renderer.js';
 import { ANIMATION_CSS } from '../src/animation/styles.js';
@@ -41,9 +40,6 @@ function includes(str, sub, msg) {
   if (!String(str).includes(sub)) throw new Error(msg || `Expected "${sub}" to be in string`);
 }
 
-function notIncludes(str, sub, msg) {
-  if (String(str).includes(sub)) throw new Error(msg || `"${sub}" should NOT be in string`);
-}
 
 // ─── 1. AST node factories ────────────────────────────────────────────────────
 

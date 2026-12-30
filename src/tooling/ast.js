@@ -36,7 +36,7 @@ export function createDocumentIndex(uri, meta = {}) {
     references:   Array.isArray(meta.references) ? meta.references : [],
     components:   Array.isArray(meta.components) ? meta.components : [],
     labels:       Array.isArray(meta.labels) ? meta.labels : [],
-    lastIndexed:  meta.lastIndexed != null ? Number(meta.lastIndexed) : Date.now(),
+    lastIndexed:  meta.lastIndexed !== null && meta.lastIndexed !== undefined ? Number(meta.lastIndexed) : Date.now(),
   };
 }
 
@@ -45,10 +45,10 @@ export function createSymbolEntry(name, kind, location, meta = {}) {
     type:        TOOLING_NODE_TYPES.SYMBOL_ENTRY,
     name:        String(name || ''),
     kind:        String(kind || 'variable'), // 'heading', 'directive', 'component', 'reference', 'math'
-    line:        location?.line != null ? Number(location.line) : 1,
-    column:      location?.column != null ? Number(location.column) : 1,
-    endLine:     location?.endLine != null ? Number(location.endLine) : 1,
-    endColumn:   location?.endColumn != null ? Number(location.endColumn) : 1,
+    line:        location?.line !== null && location?.line !== undefined ? Number(location.line) : 1,
+    column:      location?.column !== null && location?.column !== undefined ? Number(location.column) : 1,
+    endLine:     location?.endLine !== null && location?.endLine !== undefined ? Number(location.endLine) : 1,
+    endColumn:   location?.endColumn !== null && location?.endColumn !== undefined ? Number(location.endColumn) : 1,
     detail:      meta.detail ? String(meta.detail) : null,
     container:   meta.container ? String(meta.container) : null,
   };
@@ -60,10 +60,10 @@ export function createDiagnosticEntry(code, message, severity, location, meta = 
     code:       String(code || 'E1300'),
     message:    String(message || ''),
     severity:   String(severity || 'error'), // 'error', 'warning', 'info', 'hint'
-    line:       location?.line != null ? Number(location.line) : 1,
-    column:     location?.column != null ? Number(location.column) : 1,
-    endLine:    location?.endLine != null ? Number(location.endLine) : 1,
-    endColumn:  location?.endColumn != null ? Number(location.endColumn) : 1,
+    line:       location?.line !== null && location?.line !== undefined ? Number(location.line) : 1,
+    column:     location?.column !== null && location?.column !== undefined ? Number(location.column) : 1,
+    endLine:    location?.endLine !== null && location?.endLine !== undefined ? Number(location.endLine) : 1,
+    endColumn:  location?.endColumn !== null && location?.endColumn !== undefined ? Number(location.endColumn) : 1,
     fix:        meta.fix || null,
   };
 }
@@ -132,5 +132,5 @@ export function createWatchEvent(uri, eventType) {
 const _ALL_TOOLING_TYPES = new Set(Object.values(TOOLING_NODE_TYPES));
 
 export function isToolingNode(node) {
-  return node != null && typeof node === 'object' && _ALL_TOOLING_TYPES.has(node.type);
+  return node !== null && node !== undefined && typeof node === 'object' && _ALL_TOOLING_TYPES.has(node.type);
 }

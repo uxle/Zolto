@@ -6,7 +6,7 @@
  * npx playwright test tests/e2e/preview.spec.js
  */
 // @ts-check
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('Live preview — renders correctly for all block types', () => {
   test.beforeEach(async ({ page }) => {

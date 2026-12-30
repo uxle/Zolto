@@ -80,13 +80,13 @@ function mmlSymbol(n) {
 
 function mmlBinary(n) {
   const [l, r] = n.children;
-  const opMml = n.op == null ? '' : `<mo>${esc(n.op)}</mo>`;
+  const opMml = n.op === null || n.op === undefined ? '' : `<mo>${esc(n.op)}</mo>`;
   return `<mrow>${mml(l)}${opMml}${mml(r)}</mrow>`;
 }
 
 function mmlDelim(n) {
-  const open  = n.open  != null ? esc(n.open)  : '';
-  const close = n.close != null ? esc(n.close) : '';
+  const open  = n.open !== null && n.open !== undefined ? esc(n.open) : '';
+  const close = n.close !== null && n.close !== undefined ? esc(n.close) : '';
   return `<mrow><mo>${open}</mo>${mml(n.children[0])}<mo>${close}</mo></mrow>`;
 }
 

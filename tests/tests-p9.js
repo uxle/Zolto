@@ -3,7 +3,6 @@
  */
 
 import { parseComponent, renderComponent, validateComponent, ComponentRegistry } from '../src/zolto.js';
-import { parseComponentSource } from '../src/component/parser.js';
 import { renderComponentNode } from '../src/component/renderer.js';
 import { validateAndBindProps, parsePropDeclaration } from '../src/component/props.js';
 import { resolveSlots } from '../src/component/slots.js';
@@ -102,7 +101,7 @@ info
 end
 end
 `;
-  const { nodes: macroNodes } = parseComponent(srcMacro, { registry });
+  parseComponent(srcMacro, { registry });
   const macroDef = registry.getMacro('note');
   assert('Registers macro definition', !!macroDef);
 

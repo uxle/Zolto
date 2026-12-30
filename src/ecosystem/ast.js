@@ -50,8 +50,8 @@ export function createCollaborationSession(sessionId, docUri, options = {}) {
     sessionId:   String(sessionId || ''),
     docUri:      String(docUri || ''),
     presences:   Array.isArray(options.presences) ? options.presences : [],
-    version:     options.version != null ? Number(options.version) : 1,
-    activeSince: options.activeSince != null ? Number(options.activeSince) : Date.now(),
+    version:     options.version !== null && options.version !== undefined ? Number(options.version) : 1,
+    activeSince: options.activeSince !== null && options.activeSince !== undefined ? Number(options.activeSince) : Date.now(),
   };
 }
 
@@ -97,7 +97,7 @@ export function createCommentThread(id, targetLine, author, content, options = {
     content:    String(content || ''),
     resolved:   options.resolved === true,
     replies:    Array.isArray(options.replies) ? options.replies : [],
-    createdAt:  options.createdAt != null ? Number(options.createdAt) : Date.now(),
+    createdAt:  options.createdAt !== null && options.createdAt !== undefined ? Number(options.createdAt) : Date.now(),
   };
 }
 
@@ -107,7 +107,7 @@ export function createCommentReply(id, author, content, options = {}) {
     id:        String(id || ''),
     author:    String(author || ''),
     content:   String(content || ''),
-    createdAt: options.createdAt != null ? Number(options.createdAt) : Date.now(),
+    createdAt: options.createdAt !== null && options.createdAt !== undefined ? Number(options.createdAt) : Date.now(),
   };
 }
 
@@ -245,5 +245,5 @@ export function createBackupSnapshot(id, docUri, content) {
 const _ALL_ECOSYSTEM_TYPES = new Set(Object.values(ECOSYSTEM_NODE_TYPES));
 
 export function isEcosystemNode(node) {
-  return node != null && typeof node === 'object' && _ALL_ECOSYSTEM_TYPES.has(node.type);
+  return node !== null && node !== undefined && typeof node === 'object' && _ALL_ECOSYSTEM_TYPES.has(node.type);
 }

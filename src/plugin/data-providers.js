@@ -51,7 +51,7 @@ export class DataProviderRegistry {
         this._cache.set(cacheKey, data);
       }
       return data;
-    } catch (err) {
+    } catch {
       return null;
     }
   }

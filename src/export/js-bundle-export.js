@@ -629,8 +629,6 @@ export function generateJsBundle(sourceZl, options = {}) {
     format = 'universal',
     theme = 'dark',
     targetSelector = '#app',
-    shadowDom = false,
-    minify = false,
     title = 'Zolto Document',
   } = options;
 
@@ -646,7 +644,7 @@ export function generateJsBundle(sourceZl, options = {}) {
   const bundledCss = ZOLTO_EMBEDDED_CSS;
 
   // 4. Generate JavaScript based on format
-  let jsCode = '';
+  let jsCode;
 
   const encodedHtml = JSON.stringify(fullHtml);
   const encodedCss = JSON.stringify(bundledCss);

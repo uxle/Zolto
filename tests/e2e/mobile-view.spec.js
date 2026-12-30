@@ -6,7 +6,7 @@
  * npx playwright test tests/e2e/mobile-view.spec.js
  */
 // @ts-check
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('Mobile breakpoint — Edit/Preview tab switching', () => {
   test.beforeEach(async ({ page }) => {

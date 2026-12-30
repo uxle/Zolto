@@ -2,7 +2,7 @@
  * Zolto Phase 8 Unit & Integration Test Suite — Spatial Layout & Canvas Engine
  */
 
-import { compile, parse, render, parseLayout, renderLayout, validateDiagram, validateChart, validateVector, validateLayout as zoltoValidateLayout } from '../src/zolto.js';
+import { compile, parseLayout, validateDiagram, validateChart, validateVector, validateLayout as zoltoValidateLayout } from '../src/zolto.js';
 import { validateLayout } from '../src/layout/validator.js';
 
 let passed = 0;

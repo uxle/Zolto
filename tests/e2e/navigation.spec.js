@@ -6,7 +6,7 @@
  * npx playwright test tests/e2e/navigation.spec.js
  */
 // @ts-check
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('Theme switching, view toggle, file open/save', () => {
   test.beforeEach(async ({ page }) => {

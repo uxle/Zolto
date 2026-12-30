@@ -13,8 +13,8 @@ import {
   createBackupManager, createAuditTrail,
 } from '../src/zolto.js';
 import {
-  createPresence, createCursor, createSelection, createCommentThread,
-  createDocumentVersion, createBranch, createMergeRequest, ECOSYSTEM_NODE_TYPES, isEcosystemNode,
+  createPresence,
+  ECOSYSTEM_NODE_TYPES, isEcosystemNode,
 } from '../src/ecosystem/ast.js';
 import { CollaborationEngine } from '../src/ecosystem/collaboration.js';
 import { CommentEngine } from '../src/ecosystem/comments.js';

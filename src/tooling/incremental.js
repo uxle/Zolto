@@ -19,7 +19,7 @@ export class IncrementalPipeline {
   }
 
   _getOptsKey(opts = {}) {
-    try { return JSON.stringify(opts); } catch (e) { return String(opts); }
+    try { return JSON.stringify(opts); } catch { return String(opts); }
   }
 
   /**

@@ -60,7 +60,7 @@ function validateAnimationDef(node, diag, seenNames) {
   if (!isValidDuration(node.duration)) {
     diag.error('E1103', `Invalid duration "${node.duration}" in animation "${node.name}"`, { name: node.name });
   }
-  if (node.delay != null && !isValidDuration(node.delay)) {
+  if (node.delay !== null && node.delay !== undefined && !isValidDuration(node.delay)) {
     diag.warn('E1104', `Invalid delay "${node.delay}" in animation "${node.name}"`, { name: node.name });
   }
   if (!isValidEasing(node.easing)) {

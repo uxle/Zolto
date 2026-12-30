@@ -10,11 +10,11 @@
 import {
   createLanguageServer, formatDocument, lintDocument,
   createDocumentIndexer, searchProject, createIncrementalPipeline, CacheManager,
-  parse, compile,
+  parse,
 } from '../src/zolto.js';
 import {
-  createDocumentIndex, createSymbolEntry, createDiagnosticEntry,
-  createCompletionItem, createHoverEntry, TOOLING_NODE_TYPES, isToolingNode,
+  createDocumentIndex, createSymbolEntry,
+  createCompletionItem, TOOLING_NODE_TYPES, isToolingNode,
 } from '../src/tooling/ast.js';
 import { EditorIntegration } from '../src/tooling/editor.js';
 import { FileWatcher } from '../src/tooling/watcher.js';

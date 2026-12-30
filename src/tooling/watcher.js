@@ -29,7 +29,7 @@ export class FileWatcher {
     for (const listener of this._listeners) {
       try {
         listener(event);
-      } catch (err) {
+      } catch {
         // error containment
       }
     }

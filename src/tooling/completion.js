@@ -6,7 +6,6 @@
  */
 
 import { createCompletionItem } from './ast.js';
-import { KNOWN_DIRECTIVES } from '../directive-lexer.js';
 
 export const BUILTIN_DIRECTIVE_SNIPPETS = Object.freeze([
   { label: '@card', detail: 'Card component directive', snippet: '@card title="${1:Title}"\n${0}\n@/card' },

@@ -7,14 +7,14 @@
 
 import {
   createComponentDefNode, createComponentUseNode, createTemplateDefNode,
-  createTemplateUseNode, createSlotDefNode, createSlotOutletNode,
-  createMacroDefNode, createMacroUseNode, createConditionalBlockNode,
+  createSlotDefNode, createSlotOutletNode,
+  createMacroDefNode, createConditionalBlockNode,
   createLoopBlockNode
 } from './ast.js';
 import { parsePropDeclaration, parseLiteralValue } from './props.js';
 import { tokenizeComponentSource, ComponentTokenType } from './tokenizer.js';
 
-export function parseComponentSource(sourceText, options = {}) {
+export function parseComponentSource(sourceText, _options = {}) {
   const tokens = tokenizeComponentSource(sourceText);
   let pos = 0;
 

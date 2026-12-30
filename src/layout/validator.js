@@ -66,14 +66,12 @@ export function validateLayout(ast) {
 
     // Grid column overflow check
     if (node.type === LAYOUT_NODE_TYPES.GRID && typeof node.columns === 'number') {
-      let totalSpan = 0;
       for (const child of node.children ?? []) {
         if (child.type === LAYOUT_NODE_TYPES.CELL) {
           const span = child.span ?? 1;
           if (span > node.columns) {
             diag.warning('W803', `@cell span=${span} exceeds grid columns=${node.columns}`);
           }
-          totalSpan += span;
         }
       }
     }
