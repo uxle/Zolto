@@ -4,10 +4,10 @@
  * Starts a static file server with live-reload for index.html.
  * Usage:  node scripts/dev.js [port=3000]
  */
-import { createServer } from 'http';
-import { readFileSync, existsSync } from 'fs';
-import { extname, join } from 'path';
-import { fileURLToPath } from 'url';
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PORT = parseInt(process.argv[2] ?? process.env.PORT ?? '3000', 10);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));

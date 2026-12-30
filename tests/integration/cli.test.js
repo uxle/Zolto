@@ -9,11 +9,11 @@
  * identifier that was never defined, crashing `zolto version`, `zolto
  * help`, and `zolto init` with a ReferenceError on every invocation.
  */
-import { execFileSync } from 'child_process';
-import { readFileSync, mkdtempSync } from 'fs';
-import { fileURLToPath } from 'url';
-import os from 'os';
-import path from 'path';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, mkdtempSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import path from 'node:path';
 import { createSuite, assert, eq } from '../runner.js';
 
 const suite = createSuite('CLI · bin/zolto.js');
