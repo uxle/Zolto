@@ -49,25 +49,53 @@ export class Tokenizer {
 
 // ─── HTML utilities ───────────────────────────────────────────────────────────
 
-export function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+const HTML_ESCAPE_RE = /[&<>"]/;
+const ESCAPE_MAP = {
+  38: '&amp;',  // &
+  60: '&lt;',   // <
+  62: '&gt;',   // >
+  34: '&quot;', // "
+};
+
+function escapeHtmlFast(s) {
+  let out = '';
+  let last = 0;
+  for (let i = 0; i < s.length; i++) {
+    const rep = ESCAPE_MAP[s.charCodeAt(i)];
+    if (rep !== undefined) {
+      if (i > last) out += s.slice(last, i);
+      out += rep;
+      last = i + 1;
+    }
+  }
+  return last < s.length ? out + s.slice(last) : out;
 }
 
+export function escapeHtml(str) {
+  const s = typeof str === 'string' ? str : String(str);
+  if (!HTML_ESCAPE_RE.test(s)) return s;
+  return escapeHtmlFast(s);
+}
+
+const URL_WS_RE = /[\t\n\r]+/g;
+const DANGEROUS_SCHEME_RE = /^(?:javascript|vbscript|data):/i;
+
 export function escapeAttr(str) {
-  const s = String(str).trim();
+  const s = (typeof str === 'string' ? str : String(str)).trim();
   // Browsers strip ASCII tab/newline/carriage-return from a URL before
   // parsing its scheme (WHATWG URL Standard, "remove all ASCII tab or
   // newline" preprocessing step) — so "java\tscript:" is parsed by the
   // browser as "javascript:" even though it doesn't match a naive regex
   // against the raw string. Strip the same characters before testing, or
   // this filter can be bypassed entirely.
-  const schemeCheck = s.replace(/[\t\n\r]+/g, '');
-  if (/^(?:javascript|vbscript|data):/i.test(schemeCheck)) return '#';
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  if (s.indexOf(':') !== -1) {
+    const schemeCheck = (s.indexOf('\t') !== -1 || s.indexOf('\n') !== -1 || s.indexOf('\r') !== -1)
+      ? s.replace(URL_WS_RE, '')
+      : s;
+    if (DANGEROUS_SCHEME_RE.test(schemeCheck)) return '#';
+  }
+  if (!HTML_ESCAPE_RE.test(s)) return s;
+  return escapeHtmlFast(s);
 }
 
 // ─── Slug generation ─────────────────────────────────────────────────────────

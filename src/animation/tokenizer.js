@@ -1,8 +1,8 @@
 /**
- * Zolto Animation Tokenizer — Phase 11
+ * Zolto Animation Tokenizer — Phase 11 (Optimized)
  *
  * Line-based scanner for @animate, @keyframes, @timeline, @presentation
- * directive content. Produces a flat token stream consumed by parser.js.
+ * directive content with charCode dispatch and single-pass declaration parsing.
  */
 
 export const ATK = Object.freeze({
@@ -16,10 +16,37 @@ export const ATK = Object.freeze({
   EOF:        'eof',
 });
 
-const RE_DIRECTIVE  = /^@([\w-]+)(.*)?$/;
 const RE_PERCENT    = /^(\d{1,3})%\s*\{(.*)$/;
-const RE_PROP_ANIM  = /^([\w-]+)\s*:\s*(.+?)\s*->\s*(.+)$/;
 const RE_ATTR       = /([\w-]+)=(?:"([^"]*)"|'([^']*)'|(\S+))/g;
+const RE_QUOTED_DQ  = /^"([^"]*)"/;
+const RE_QUOTED_SQ  = /^'([^']*)'/;
+
+function isIdentChar(c) {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45;
+}
+
+function parseDirectiveLine(line) {
+  let end = 1;
+  while (end < line.length && isIdentChar(line.charCodeAt(end))) end++;
+  if (end === 1) return null;
+  return { name: line.slice(1, end).toLowerCase(), rest: line.slice(end).trim() };
+}
+
+function parsePropAnimLine(line) {
+  const colonIdx = line.indexOf(':');
+  if (colonIdx <= 0) return null;
+  const prop = line.slice(0, colonIdx).trimEnd();
+  if (!prop) return null;
+  for (let k = 0; k < prop.length; k++) {
+    if (!isIdentChar(prop.charCodeAt(k))) return null;
+  }
+  const arrowIdx = line.indexOf('->', colonIdx + 1);
+  if (arrowIdx === -1) return null;
+  const from = line.slice(colonIdx + 1, arrowIdx).trim();
+  const to = line.slice(arrowIdx + 2).trim();
+  if (!from || !to) return null;
+  return { prop, from, to };
+}
 
 /**
  * Parse a key=value attribute string into an object.
@@ -28,6 +55,7 @@ const RE_ATTR       = /([\w-]+)=(?:"([^"]*)"|'([^']*)'|(\S+))/g;
  */
 export function parseAttrs(str) {
   const result = {};
+  if (!str || str.indexOf('=') === -1) return result;
   let m;
   RE_ATTR.lastIndex = 0;
   while ((m = RE_ATTR.exec(str)) !== null) {
@@ -43,52 +71,75 @@ export function parseAttrs(str) {
  */
 export function tokenizeAnimation(src) {
   const lines = String(src || '').split('\n');
+  const len = lines.length;
   const tokens = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i];
-    const line = raw.trimStart();
+  for (let i = 0; i < len; i++) {
+    const line = lines[i].trimStart();
+    if (!line) {
+      tokens.push({ type: ATK.NEWLINE, value: '' });
+      continue;
+    }
 
-    if (!line) { tokens.push({ type: ATK.NEWLINE, value: '' }); continue; }
-    if (line === '{') { tokens.push({ type: ATK.OPEN_BRACE,  value: '{' }); continue; }
-    if (line === '}') { tokens.push({ type: ATK.CLOSE_BRACE, value: '}' }); continue; }
+    const c0 = line.charCodeAt(0);
+    if (line.length === 1) {
+      if (c0 === 123) { tokens.push({ type: ATK.OPEN_BRACE, value: '{' }); continue; }
+      if (c0 === 125) { tokens.push({ type: ATK.CLOSE_BRACE, value: '}' }); continue; }
+    }
 
     // @directive ...
-    const dm = RE_DIRECTIVE.exec(line);
-    if (dm) {
-      const name    = dm[1].toLowerCase();
-      const rest    = (dm[2] || '').trim();
-      const attrs   = parseAttrs(rest);
-      // Also capture plain quoted string for e.g. @slide title="..." or @slide "title"
-      const quoted  = /^"([^"]*)"/.exec(rest)?.[1] ?? /^'([^']*)'/.exec(rest)?.[1] ?? null;
-      tokens.push({ type: ATK.DIRECTIVE, name, rest, attrs, quoted });
-      continue;
+    if (c0 === 64) {
+      const dm = parseDirectiveLine(line);
+      if (dm) {
+        const { name, rest } = dm;
+        const attrs = parseAttrs(rest);
+        let quoted = null;
+        if (rest) {
+          const rq = rest.charCodeAt(0);
+          if (rq === 34) quoted = RE_QUOTED_DQ.exec(rest)?.[1] ?? null;
+          else if (rq === 39) quoted = RE_QUOTED_SQ.exec(rest)?.[1] ?? null;
+        }
+        tokens.push({ type: ATK.DIRECTIVE, name, rest, attrs, quoted });
+        continue;
+      }
     }
 
-    // 0%  { ... }  or  60% { ... }
-    const pm = RE_PERCENT.exec(line);
-    if (pm) {
-      const pct  = parseInt(pm[1], 10);
-      const body = pm[2].replace(/}$/, '').trim();
-      // Parse declarations inside braces
-      const decls = body.split(';').map(s => s.trim()).filter(Boolean)
-        .map(s => {
-          const ci = s.indexOf(':');
-          if (ci === -1) return null;
-          return [s.slice(0, ci).trim(), s.slice(ci + 1).trim()];
-        }).filter(Boolean);
-      tokens.push({ type: ATK.PERCENT, percent: pct, declarations: decls });
-      continue;
+    // 0% { ... } or 60% { ... }
+    if (c0 >= 48 && c0 <= 57 && line.indexOf('%') !== -1) {
+      const pm = RE_PERCENT.exec(line);
+      if (pm) {
+        const pct = parseInt(pm[1], 10);
+        let body = pm[2];
+        if (body.endsWith('}')) body = body.slice(0, -1);
+        const decls = [];
+        let start = 0;
+        const bLen = body.length;
+        while (start < bLen) {
+          let semi = body.indexOf(';', start);
+          if (semi === -1) semi = bLen;
+          const part = body.slice(start, semi).trim();
+          if (part) {
+            const ci = part.indexOf(':');
+            if (ci !== -1) {
+              decls.push([part.slice(0, ci).trim(), part.slice(ci + 1).trim()]);
+            }
+          }
+          start = semi + 1;
+        }
+        tokens.push({ type: ATK.PERCENT, percent: pct, declarations: decls });
+        continue;
+      }
     }
 
-    // prop: from -> to (animation property transition)
-    const am = RE_PROP_ANIM.exec(line);
-    if (am) {
-      tokens.push({ type: ATK.PROP_LINE, prop: am[1], from: am[2].trim(), to: am[3].trim() });
-      continue;
+    // prop: from -> to
+    if (line.indexOf('->') !== -1) {
+      const am = parsePropAnimLine(line);
+      if (am) {
+        tokens.push({ type: ATK.PROP_LINE, prop: am.prop, from: am.from, to: am.to });
+        continue;
+      }
     }
 
-    // Fall-through: raw text
     tokens.push({ type: ATK.TEXT_LINE, value: line });
   }
 
