@@ -26,8 +26,8 @@ export class DiagnosticsEngine {
     const openTags = [];
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
-      const openMatch = /^[ \t]*@([a-z][a-z0-9-]*)(?:\s+.*)?\s*$/i.exec(line);
-      const closeMatch = /^[ \t]*@\/([a-z][a-z0-9-]*)\s*$/i.exec(line);
+      const openMatch = /^@([a-z][a-z0-9-]*)(?:\s|$)/i.exec(line);
+      const closeMatch = /^@\/([a-z][a-z0-9-]*)$/i.exec(line);
 
       if (closeMatch) {
         const closeTag = closeMatch[1].toLowerCase();
