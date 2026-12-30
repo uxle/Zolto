@@ -39,22 +39,13 @@
   "scripts": {
     "dev": "npx serve . --port 3000 --no-request-logging",
     "test": "node tests/run-all.js",
-    "lint": "npx eslint src/ tests/ --ext .js",
+    "lint": "npx eslint src/ tests/",
     "format": "npx prettier --write src/ tests/ *.md",
     "build": "node scripts/build-dist.mjs",
-    "build:bin": "npx pkg .",
     "check": "find src tests scripts bin -name \"*.js\" -o -name \"*.mjs\" | xargs -I{} node --check {}"
   },
-  "pkg": {
-    "scripts": "src/**/*.js",
-    "targets": [
-      "node20-linux-x64",
-      "node20-macos-x64",
-      "node20-win-x64"
-    ]
-  },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "keywords": [
     "markdown",
@@ -85,7 +76,6 @@
     "@eslint/js": "^10.0.1",
     "esbuild": "^0.28.1",
     "eslint": "^10.8.0",
-    "pkg": "^5.8.1",
     "prettier": "^3.9.6",
     "serve": "^14.0.0"
   },

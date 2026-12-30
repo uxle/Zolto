@@ -3,7 +3,7 @@
  * scripts/scaffold-plugin.js — Generate a new plugin skeleton
  * Usage:  node scripts/scaffold-plugin.js my-plugin
  */
-import { mkdirSync, writeFileSync } from 'fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 const name = process.argv[2];
 if (!name) { console.error('Usage: node scripts/scaffold-plugin.js <plugin-name>'); process.exit(1); }
 const dir = `plugins/builtins/${name}`;

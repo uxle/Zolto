@@ -3,8 +3,8 @@
  * scripts/analyze-bundle.js — Bundle size analysis
  * Shows the current size of each source file in src/.
  */
-import { readdirSync, statSync } from 'fs';
-import { join } from 'path';
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 const src = new URL('../src', import.meta.url).pathname;
 let total = 0;
 for (const f of readdirSync(src).sort()) {

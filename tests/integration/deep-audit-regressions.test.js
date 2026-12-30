@@ -18,7 +18,7 @@ import { parseInteractive, renderInteractive } from '../../src/interactive/index
 import { parseInteractiveSource } from '../../src/interactive/parser.js';
 import { ZOLTO_RUNTIME_JS } from '../../src/export/js-bundle-export.js';
 import { initZoltoInteractivity } from '../../src/interactive/runtime.js';
-import { readFileSync } from 'fs';
+import { readFileSync } from 'node:fs';
 
 const suite = createSuite('Security & Deep Audit Regressions');
 

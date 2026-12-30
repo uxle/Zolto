@@ -1,7 +1,7 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import { execSync } from 'child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
 import { compile, parse } from './zolto.js';
 
 // Single source of truth for the version string — computed once at module
@@ -151,7 +151,7 @@ Commands:
 
     case 'lint': {
       console.log('Running linter...');
-      execTool('eslint', 'npx eslint src/ tests/ --ext .js', 'ESLint is not installed. Run `npm install --save-dev eslint` to enable linting.');
+      execTool('eslint', 'npx eslint src/ tests/', 'ESLint is not installed. Run `npm install --save-dev eslint` to enable linting.');
       break;
     }
 
