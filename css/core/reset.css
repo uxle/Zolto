@@ -4,7 +4,7 @@ html {
   height: 100%;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-size: clamp(14px, 1.5vw, 16px); /* Fluid Typography Base */
+  font-size: clamp(14px, 1.2vw, 15px);
 }
 body {
   width: 100vw;
@@ -22,7 +22,7 @@ button {
   background: none;
   color: inherit;
 }
-textarea, input {
+textarea, input, select {
   font: inherit;
   border: none;
   background: none;
@@ -32,18 +32,19 @@ textarea, input {
 }
 :focus-visible {
   outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline-offset: 1px;
   border-radius: var(--radius-sm);
 }
+
+/* Flat Scrollbars */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: var(--radius-pill); border: 2px solid var(--bg-base); }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+::-webkit-scrollbar-track { background: var(--bg-base); }
+::-webkit-scrollbar-thumb { background: var(--border-base); border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
 
 /* Material Symbols */
 .material-symbols-rounded {
   font-family: 'Material Symbols Rounded';
-  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-  font-size: 20px;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  font-size: 18px;
 }
-

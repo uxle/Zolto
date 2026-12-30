@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="description" content="Zolto — High-Performance .zl to .js Standalone Bundle Converter">
-  <meta name="theme-color" content="#15171B">
+  <meta name="theme-color" content="#15181E">
   <link rel="apple-touch-icon" href="assets/icons/logo/zolto-icon.svg">
   <title>Zolto · .zl to .js Standalone Converter</title>
   
@@ -26,10 +26,7 @@
   <link rel="stylesheet" href="css/components/prose.css">
 
   <style>
-    /* Converter Specific Enhancements */
-    :root {
-      --zl-accent-gradient: linear-gradient(135deg, #5B9DFA 0%, #9D7AFA 100%);
-    }
+    /* Converter Specific Flat Styles */
 
     .converter-brand {
       display: flex;
@@ -75,11 +72,11 @@
 
     /* Tab navigation in output panel */
     .out-tabs-hdr {
-      height: 48px;
+      height: var(--panel-hdr-h);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 12px;
+      padding: 0 var(--space-2);
       background: var(--bg-surface-raised);
       border-bottom: 1px solid var(--border-subtle);
       flex-shrink: 0;
@@ -117,13 +114,14 @@
 
     /* Configuration Bar inside Output Panel */
     .config-bar {
+      min-height: var(--tb-h);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 16px;
+      padding: 6px var(--space-2);
       background: var(--bg-surface);
       border-bottom: 1px solid var(--border-subtle);
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       flex-wrap: wrap;
       gap: 8px;
     }
@@ -237,12 +235,11 @@
       gap: 8px;
     }
 
-    /* Drag and Drop Overlay */
+    /* Drag and Drop Overlay (Flat) */
     .drop-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(11, 13, 15, 0.88);
-      backdrop-filter: blur(8px);
+      background: rgba(14, 16, 20, 0.92);
       z-index: 50;
       display: none;
       align-items: center;
@@ -256,33 +253,6 @@
     }
     .drop-overlay.active {
       display: flex;
-    }
-
-    /* Toast Notification */
-    .converter-toast {
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      background: var(--bg-surface-raised);
-      border: 1px solid var(--border-strong);
-      color: var(--text-primary);
-      padding: 10px 18px;
-      border-radius: var(--radius-md);
-      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
-      font-size: 0.85rem;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      z-index: 9999;
-      transform: translateY(100px);
-      opacity: 0;
-      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      pointer-events: none;
-    }
-    .converter-toast.show {
-      transform: translateY(0);
-      opacity: 1;
     }
 
     /* Editor line wrapper */
@@ -323,17 +293,16 @@
       outline: none;
     }
 
-    /* Action bar buttons in header */
+    /* Flat primary action button (replaces gradient) */
     .btn-gradient {
-      background: var(--zl-accent-gradient);
-      color: #fff;
+      background: var(--primary);
+      color: #0E1014;
       font-weight: 600;
-      border: none;
-      box-shadow: 0 4px 14px rgba(91, 157, 250, 0.35);
+      border: 1px solid var(--primary);
     }
     .btn-gradient:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(91, 157, 250, 0.5);
+      background: var(--primary-dim);
+      border-color: var(--primary-dim);
     }
 
     /* Responsive adjustments */

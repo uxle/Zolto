@@ -1,62 +1,71 @@
-/* Buttons */
+/* ═══ BUTTONS (FLAT & UNIFIED) ═══════════════════════════════════════════ */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
-  height: 40px;
-  padding: 0 var(--space-2);
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: var(--radius-md);
+  border: 1px solid transparent;
   font-weight: 500;
-  font-size: 0.875rem;
-  transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-base) var(--ease-spring), background var(--dur-fast) var(--ease-soft), border-color var(--dur-fast) var(--ease-soft), color var(--dur-fast) var(--ease-soft);
+  font-size: 0.8rem;
+  line-height: 1;
+  transition: background var(--dur-fast) var(--ease-soft), border-color var(--dur-fast) var(--ease-soft), color var(--dur-fast) var(--ease-soft);
   white-space: nowrap;
 }
-.btn:active { transform: scale(0.96); }
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
 .btn-primary {
   background: var(--primary);
-  color: #fff;
+  border-color: var(--primary);
+  color: #0E1014;
+  font-weight: 600;
 }
-.btn-primary:hover, .btn-primary:focus-visible {
+.btn-primary:hover:not(:disabled),
+.btn-primary:focus-visible:not(:disabled) {
   background: var(--primary-dim);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px var(--primary-glow);
+  border-color: var(--primary-dim);
 }
 
 .btn-secondary {
-  background: var(--bg-glass-soft);
-  border: 1px solid var(--border-base);
+  background: var(--bg-surface-raised);
+  border-color: var(--border-base);
   color: var(--text-primary);
-  backdrop-filter: blur(16px);
 }
-.btn-secondary:hover, .btn-secondary:focus-visible {
-  background: var(--bg-glass-hover);
+.btn-secondary:hover:not(:disabled),
+.btn-secondary:focus-visible:not(:disabled) {
+  background: var(--bg-hover);
   border-color: var(--border-strong);
-  transform: translateY(-1px);
 }
 
 .btn-ghost {
+  background: transparent;
+  border-color: transparent;
   color: var(--text-secondary);
 }
-.btn-ghost:hover, .btn-ghost:focus-visible {
+.btn-ghost:hover:not(:disabled),
+.btn-ghost:focus-visible:not(:disabled) {
   color: var(--text-primary);
-  background: var(--bg-glass-soft);
+  background: var(--bg-hover);
 }
 
 .btn-icon {
-  width: 40px;
+  width: 32px;
   padding: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 
 .btn-sm {
-  height: 32px;
-  padding: 0 var(--space-1);
+  height: 28px;
+  padding: 0 8px;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
 }
 .btn-sm.btn-icon {
-  width: 32px;
+  width: 28px;
+  padding: 0;
 }
-

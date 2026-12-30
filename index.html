@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="description" content="Zolto — Extended Markdown document engine">
-  <meta name="theme-color" content="#15171B">
+  <meta name="theme-color" content="#15181E">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="assets/icons/logo/zolto-icon.svg">
   <title>Zolto Studio · LeonUX</title>
@@ -31,7 +31,9 @@
   <!-- HEADER -->
   <header class="hdr">
     <div class="brand">
-      <div><img src="assets/icons/logo/zolto_color.svg" alt="Zolto Logo" style="width: 24px; height: 24px; display: block;"></div>
+      <img src="assets/icons/logo/zolto_color.svg" alt="Zolto Logo" style="width: 24px; height: 24px; display: block;">
+      <span class="brand-name">Zolto</span>
+      <span class="brand-badge">Studio</span>
     </div>
     
     <div class="view-switch">
@@ -119,9 +121,9 @@
 <!-- Toasts -->
 <div id="toast"><i id="toast-icon" class="fa-solid fa-circle-info"></i> <span id="toast-msg"></span></div>
 <!-- Loading Overlay -->
-<div id="loading-overlay" style="position:fixed;inset:0;background:rgba(11,13,15,0.7);backdrop-filter:blur(4px);z-index:9998;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;">
-  <div class="material-symbols-rounded" style="font-size:48px;color:var(--primary);animation:spin 1s linear infinite;">progress_activity</div>
-  <div style="color:var(--text-primary);font-weight:600;font-size:1rem;">Generating PDF...</div>
+<div id="loading-overlay" style="position:fixed;inset:0;background:rgba(14,16,20,0.85);z-index:9998;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;">
+  <div class="material-symbols-rounded" style="font-size:36px;color:var(--primary);animation:spin 1s linear infinite;">progress_activity</div>
+  <div style="color:var(--text-primary);font-weight:600;font-size:0.9rem;">Generating PDF...</div>
 </div>
 <style>
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
@@ -192,17 +194,6 @@ const sTime    = document.getElementById('s-time');
 const rtLabel  = document.getElementById('render-time');
 const charCnt  = document.getElementById('char-count');
 
-// ── Spotlight Effect ──────────────────────────────────────────────────────────
-const cards = document.querySelectorAll('.card.spotlight');
-cards.forEach(card => {
-  card.addEventListener('mousemove', e => {
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    card.style.setProperty('--x', `${x}px`);
-    card.style.setProperty('--y', `${y}px`);
-  });
-});
 
 // ── Live render ───────────────────────────────────────────────────────────────
 let timer;
