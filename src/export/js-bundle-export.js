@@ -627,6 +627,7 @@ export const ZOLTO_RUNTIME_JS = initZoltoInteractivity.toString();
  * @param {boolean} [options.shadowDom=false]
  * @param {boolean} [options.minify=false]
  * @param {string} [options.title='Zolto Document']
+ * @param {boolean} [options.allowUnsafeHtml=false] Set true only for trusted/sanitized input that intentionally includes raw HTML/SVG.
  * @returns {{ js: string, html: string, css: string, metadata: object }}
  */
 export function generateJsBundle(sourceZl, options = {}) {
@@ -635,6 +636,7 @@ export function generateJsBundle(sourceZl, options = {}) {
     theme = 'dark',
     targetSelector = '#app',
     title = 'Zolto Document',
+    allowUnsafeHtml = false,
   } = options;
 
   // 1. Compile AST and rendered HTML
@@ -644,6 +646,16 @@ export function generateJsBundle(sourceZl, options = {}) {
   // SECURITY: `compiledBodyHtml` is library-generated HTML and may include intentional
   // markup from trusted source content (e.g. html blocks / rendered SVG). Do not pass
   // untrusted user input into `sourceZl` without upstream sanitization.
+  if (allowUnsafeHtml !== true) {
+    const hasUnsafeMarkup = /<script\b|on\w+\s*=|javascript:/i.test(compiledBodyHtml);
+    if (hasUnsafeMarkup) {
+      throw new Error(
+        'generateJsBundle blocked potentially unsafe HTML output. ' +
+        'Sanitize untrusted input before compile, or set options.allowUnsafeHtml=true for trusted content.'
+      );
+    }
+  }
+
   // 2. Wrap HTML inside a styled container
   let safeTheme = 'dark';
   switch (theme) {
