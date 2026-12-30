@@ -19,7 +19,7 @@ jobs:
       - name: Build Binaries
         run: deno task compile:all
       - name: Create Portable Archive
-        run: zip -r zolto-portable.zip src tests bin package.json deno.json README.md CHANGELOG.md
+        run: zip -r zolto-portable.zip src tests bin deno.json README.md CHANGELOG.md
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
