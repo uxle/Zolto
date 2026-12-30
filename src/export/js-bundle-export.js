@@ -604,7 +604,6 @@ export const ZOLTO_EMBEDDED_CSS = `
 `.trim();
 
 // ─── Embedded Interactivity JavaScript Runtime ────────────────────────────────
-// ─── Embedded Interactivity JavaScript Runtime ────────────────────────────────
 // Derived from the single canonical implementation in src/interactive/runtime.js
 // (also used directly by the live editor app) via Function.prototype.toString(),
 // instead of being hand-duplicated here — see that file's header comment for why.
@@ -644,10 +643,20 @@ export function generateJsBundle(sourceZl, options = {}) {
   const compiledBodyHtml = compile(sourceZl);
 
   // SECURITY: `compiledBodyHtml` is library-generated HTML and may include intentional
-  // markup from trusted source content (e.g. html blocks / rendered SVG). Do not pass
-  // untrusted user input into `sourceZl` without upstream sanitization.
+  // markup from trusted source content (e.g. html blocks / rendered SVG). Exclude code
+  // blocks and `data-*` attributes before checking for unsafe markup so code samples
+  // and copy payloads do not trigger false positives.
   if (allowUnsafeHtml !== true) {
-    const hasUnsafeMarkup = /<script\b|on\w+\s*=|javascript:/i.test(compiledBodyHtml);
+    const htmlOutsideCode = compiledBodyHtml
+      .replace(/<pre\b[\s\S]*?<\/pre>/gi, '')
+      .replace(/<code\b[\s\S]*?<\/code>/gi, '')
+      .replace(/\sdata-[a-z0-9_-]+=(?:"[^"]*"|'[^']*')/gi, '');
+
+    const hasUnsafeMarkup =
+      /<script\b/i.test(htmlOutsideCode) ||
+      /\s+on[a-z]+\s*=/i.test(htmlOutsideCode) ||
+      /(?:href|src|action|formaction)\s*=\s*["']?\s*javascript:/i.test(htmlOutsideCode);
+
     if (hasUnsafeMarkup) {
       throw new Error(
         'generateJsBundle blocked potentially unsafe HTML output. ' +
