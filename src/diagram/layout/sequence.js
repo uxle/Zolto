@@ -7,7 +7,7 @@
  * - Maps message edges to ordered horizontal step heights
  */
 
-export function layoutSequence(graph, opts = {}) {
+export function layoutSequence(graph, _opts = {}) {
   const nodes = graph.getNodes();
   const edges = graph.getEdges();
 
@@ -53,7 +53,7 @@ export function layoutSequence(graph, opts = {}) {
     const x1 = fromNode ? fromNode.cx : padLeft;
     const x2 = toNode ? toNode.cx : padLeft + colWidth;
 
-    let path = '';
+    let path;
     let labelX = (x1 + x2) / 2;
     let labelY = stepYPos - 8;
 

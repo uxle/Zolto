@@ -241,7 +241,7 @@ function parseTextarea(p) {
 function parseButton(p) {
   const tok = p.advance();
   const parts = splitRespectingQuotes(tok.value || '');
-  let variant = 'primary', name = '', label = '';
+  let variant = 'primary', name, label;
   const VARIANTS = new Set(['primary','secondary','ghost','danger','outline','icon']);
   if (VARIANTS.has(parts[0])) {
     variant = parts[0];
@@ -554,7 +554,7 @@ function parseDeck(p) {
   p.skipNewlines();
   p.matchBrace();
   const cards = [];
-  let deckOpts = {};
+  const deckOpts = {};
   while (!p.done()) {
     p.skipNewlines();
     const t = p.peek();
@@ -632,7 +632,7 @@ function parseTaskItems(p, baseIndent) {
 }
 
 function parseTabs(p) {
-  const tok = p.advance();
+  p.advance();
   p.skipNewlines();
   p.matchBrace();
   const tabNodes = [];
@@ -660,7 +660,7 @@ function parseTabs(p) {
 }
 
 function parseAccordion(p) {
-  const tok = p.advance();
+  p.advance();
   p.skipNewlines();
   p.matchBrace();
   const sections = [];
@@ -706,7 +706,7 @@ function parseState(p, scope) {
     if (eqM) {
       const varName = eqM[1];
       const rawVal = eqM[2].trim();
-      let val = rawVal;
+      let val;
       if (rawVal === 'true')  val = true;
       else if (rawVal === 'false') val = false;
       else if (!isNaN(Number(rawVal))) val = Number(rawVal);

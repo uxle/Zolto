@@ -8,7 +8,7 @@
  */
 
 import {
-  createThemeEngine, getThemeTokens, applyTheme, buildThemePackage, validateThemeContrast,
+  createThemeEngine, applyTheme, buildThemePackage,
   createLanguageServer, searchProject,
 } from '../src/zolto.js';
 import {

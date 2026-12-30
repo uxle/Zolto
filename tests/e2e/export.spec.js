@@ -6,7 +6,7 @@
  * npx playwright test tests/e2e/export.spec.js
  */
 // @ts-check
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('PDF and file export flows', () => {
   test.beforeEach(async ({ page }) => {

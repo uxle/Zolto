@@ -22,7 +22,7 @@
 import { tokenizeMath, MT } from './math-tokenizer.js';
 import * as A from './math-ast.js';
 import {
-  lookupSymbol, FUNCTION_NAMES, LIMIT_FUNCTIONS,
+  lookupSymbol, FUNCTION_NAMES,
   DELIM_CHARS, MATRIX_ENVIRONMENTS, MATRIX_DELIMS, SET_SYMBOLS, MATHCAL,
 } from './math-symbols.js';
 import { installMatrixMethods } from './math-matrix.js';
@@ -129,7 +129,7 @@ export class MathParser {
       const tok = this.peek();
       const opName = tok.type === MT.COMMAND ? tok.value
                    : (tok.type === MT.OP ? tok.value : null);
-      if (opName == null) break;
+      if (opName === null || opName === undefined) break;
 
       let prec;
       if (RELATIONAL_OPS.has(opName)) prec = 1;
@@ -190,7 +190,7 @@ export class MathParser {
   }
 
   parsePostfix() {
-    let atom = this.parsePrimary();
+    const atom = this.parsePrimary();
 
     let sub = null, sup = null;
     for (;;) {

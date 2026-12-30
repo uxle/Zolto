@@ -42,7 +42,7 @@ export function renderChartElements(chartType, dataset, theme, width, height, op
 }
 
 // 1. Vertical Bar Chart
-function renderBarChart(dataset, theme, width, height, opts) {
+function renderBarChart(dataset, theme, width, height, _opts) {
   const pad = { top: 40, right: 30, bottom: 50, left: 50 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -95,7 +95,7 @@ function renderBarChart(dataset, theme, width, height, opts) {
 }
 
 // 2. Horizontal Bar Chart
-function renderHBarChart(dataset, theme, width, height, opts) {
+function renderHBarChart(dataset, theme, width, height, _opts) {
   const pad = { top: 40, right: 40, bottom: 30, left: 80 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -248,7 +248,7 @@ function renderPieChart(dataset, theme, width, height, opts, isDonut = false) {
     const largeArc = angle > Math.PI ? 1 : 0;
     const color = theme.colors[i % theme.colors.length];
 
-    let pathD = '';
+    let pathD;
     if (isDonut) {
       pathD = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${innerR} ${innerR} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
     } else {
@@ -292,7 +292,7 @@ function renderScatterChart(dataset, theme, width, height, opts, isBubble = fals
 }
 
 // 11. Radar Chart
-function renderRadarChart(dataset, theme, width, height, opts) {
+function renderRadarChart(dataset, theme, width, height, _opts) {
   const cx = width / 2;
   const cy = height / 2;
   const r = Math.min(width, height) / 2 - 50;
@@ -328,7 +328,7 @@ function renderPolarAreaChart(dataset, theme, width, height, opts) {
 }
 
 // 14. Box Plot Chart (Whiskers & Box)
-function renderBoxPlotChart(dataset, theme, width, height, opts) {
+function renderBoxPlotChart(dataset, theme, width, height, _opts) {
   const pad = { top: 40, right: 30, bottom: 50, left: 50 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -376,7 +376,7 @@ function renderBoxPlotChart(dataset, theme, width, height, opts) {
 }
 
 // 15. Candlestick Chart
-function renderCandlestickChart(dataset, theme, width, height, opts) {
+function renderCandlestickChart(dataset, theme, width, height, _opts) {
   const pad = { top: 40, right: 30, bottom: 50, left: 50 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -421,7 +421,7 @@ function renderCandlestickChart(dataset, theme, width, height, opts) {
 }
 
 // 16. Heatmap Chart
-function renderHeatmapChart(dataset, theme, width, height, opts) {
+function renderHeatmapChart(dataset, theme, width, height, _opts) {
   const pad = { top: 40, right: 30, bottom: 50, left: 50 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -446,7 +446,7 @@ function renderHeatmapChart(dataset, theme, width, height, opts) {
 }
 
 // 17. Treemap Chart
-function renderTreemapChart(dataset, theme, width, height, opts) {
+function renderTreemapChart(dataset, theme, width, height, _opts) {
   const pad = { top: 40, right: 30, bottom: 50, left: 50 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -472,7 +472,7 @@ function renderSunburstChart(dataset, theme, width, height, opts) {
 }
 
 // 19. Funnel Chart
-function renderFunnelChart(dataset, theme, width, height, opts) {
+function renderFunnelChart(dataset, theme, width, height, _opts) {
   const pad = { top: 40, right: 30, bottom: 50, left: 50 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -494,7 +494,7 @@ function renderFunnelChart(dataset, theme, width, height, opts) {
 }
 
 // 20. Waterfall Chart
-function renderWaterfallChart(dataset, theme, width, height, opts) {
+function renderWaterfallChart(dataset, theme, width, height, _opts) {
   const pad = { top: 40, right: 30, bottom: 50, left: 50 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -524,7 +524,7 @@ function renderWaterfallChart(dataset, theme, width, height, opts) {
 }
 
 // 21. Gauge Chart
-function renderGaugeChart(dataset, theme, width, height, opts) {
+function renderGaugeChart(dataset, theme, width, height, _opts) {
   const cx = width / 2;
   const cy = height * 0.75;
   const r = Math.min(width, height) * 0.45;

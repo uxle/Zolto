@@ -18,7 +18,7 @@ export class DiagnosticsEngine {
    * @param {object} ast Document AST
    * @returns {ToolingDiagnostics}
    */
-  analyze(src = '', ast = null) {
+  analyze(src = '', _ast = null) {
     const diag = new ToolingDiagnostics();
     const lines = String(src || '').split('\n');
 
@@ -26,8 +26,8 @@ export class DiagnosticsEngine {
     const openTags = [];
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
-      const openMatch = /^[ \t]*@([a-z][a-z0-9-]*)(?:\s+.*)?\s*$/i.exec(line);
-      const closeMatch = /^[ \t]*@\/([a-z][a-z0-9-]*)\s*$/i.exec(line);
+      const openMatch = /^@([a-z][a-z0-9-]*)(?:\s|$)/i.exec(line);
+      const closeMatch = /^@\/([a-z][a-z0-9-]*)$/i.exec(line);
 
       if (closeMatch) {
         const closeTag = closeMatch[1].toLowerCase();

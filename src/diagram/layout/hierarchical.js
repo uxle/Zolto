@@ -20,7 +20,6 @@ export function layoutHierarchical(graph, opts = {}) {
   const isHorizontal = opts.direction === 'LR';
 
   // Compute layers via topological sort & longest path
-  const inDegree = graph.getInDegreeMap();
   const adj = graph.getAdjacencyList();
   const layerMap = new Map();
 

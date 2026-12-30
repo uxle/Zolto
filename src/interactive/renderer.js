@@ -23,11 +23,6 @@ function escText(s, opts) {
   return esc(resolved);
 }
 
-function attr(name, val) {
-  if (val === null || val === undefined || val === false) return '';
-  if (val === true) return ` ${name}`;
-  return ` ${name}="${esc(val)}"`;
-}
 
 function uid(prefix, name) {
   return `zl-${prefix}-${esc(name || 'el').replace(/\s+/g, '-').toLowerCase()}`;
@@ -228,7 +223,7 @@ function renderToggle(node, opts) {
 // ─── Segment ──────────────────────────────────────────────────────────────────
 
 function renderSegment(node, opts) {
-  const items = (node.items || []).map((item, i) => {
+  const items = (node.items || []).map((item) => {
     const active = node.value === item.value ? ' active' : '';
     return `<button type="button" class="zl-segment-item${active}" role="radio" aria-checked="${node.value === item.value}" data-zl-segment-item="${esc(item.value)}" tabindex="${active ? 0 : -1}">${escText(item.label, opts)}</button>`;
   }).join('\n');
@@ -308,7 +303,7 @@ function renderMatrix(node, opts) {
   return `<div class="zl-question" data-zl-question="matrix">\n  <div class="zl-question-text">${escText(node.question || 'Matrix', opts)}</div>\n  <div class="zl-options">${rows}</div>\n</div>`;
 }
 
-function renderTimer(node, opts) {
+function renderTimer(node, _opts) {
   return `<div class="zl-timer" role="timer" aria-live="off" data-zl-timer="${node.duration}">⏱ ${formatDuration(node.duration)}</div>`;
 }
 

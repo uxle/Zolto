@@ -14,7 +14,6 @@ import { PermissionManager } from './permissions.js';
 import { PluginInstance } from './lifecycle.js';
 import { parsePluginManifestObject } from './manifest.js';
 import { createPluginApi } from './api.js';
-import { validatePluginManifest } from './validator.js';
 
 export class PluginRegistry {
   constructor() {

@@ -4,7 +4,7 @@
  * Computes slide deck CSS styles and structure for @presentation and @slide blocks.
  */
 
-export function buildPresentationContainerStyles(node) {
+export function buildPresentationContainerStyles(_node) {
   const styles = [
     'display: flex;',
     'flex-direction: column;',

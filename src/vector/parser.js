@@ -5,9 +5,9 @@
  */
 
 import { VectorTokenType, tokenizeVector } from './tokenizer.js';
-import { VectorDiagnostics, VectorDiagnosticCode } from './diagnostics.js';
+import { VectorDiagnostics } from './diagnostics.js';
 import {
-  createVectorNode, createSceneNode, createArtboardNode, createLayerNode,
+  createVectorNode, createArtboardNode, createLayerNode,
   createGroupNode, createFrameNode, createSymbolNode, createUseNode,
   createShapeNode, createTextNode, createImageNode, createIconNode,
   createGradientNode, createPatternNode, createStyleNode, createMarkerNode,

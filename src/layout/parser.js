@@ -183,7 +183,6 @@ export function parseNestedLayoutContent(bodyStr) {
 
     if (openMatch && !line.trim().startsWith('@/')) {
       const tag = openMatch[1].toLowerCase();
-      const attrStr = openMatch[2] ?? '';
 
       // Check if it's a known layout block directive
       const isLayoutTag = [
@@ -254,7 +253,7 @@ function parseCanvasLayerContent(bodyStr) {
       const attrs = parseLayoutAttrStr(attrStr);
 
       if (['rect', 'text', 'image', 'line', 'shape', 'box'].includes(type)) {
-        let contentLines = [];
+        const contentLines = [];
         const closeTag = `@/${type}`;
         if (bodyStr.includes(closeTag)) {
           i++;

@@ -1,4 +1,3 @@
-import { compile } from '../../src/zolto.js';
 const registry = new ComponentRegistry();
 const src1 = `
 component Card(title, subtitle="", variant="default")

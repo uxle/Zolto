@@ -55,7 +55,7 @@ function reparse(body, ctx) {
 
 // ─── Individual directive parsers ─────────────────────────────────────────────
 
-function _embed(tok, a, ctx) {
+function _embed(tok, a, _ctx) {
   const embedType = a._first || String(a.type || 'image');
   const caption   = a.caption ? String(a.caption) : (tok.body.trim() || null);
   return AST.embed(embedType, {
@@ -146,7 +146,7 @@ function _column(tok, a, ctx) {
   return AST.column(reparse(tok.body, ctx), { width: a.width ? String(a.width) : null });
 }
 
-function _badge(tok, a, ctx) {
+function _badge(tok, a, _ctx) {
   return AST.badge(tok.body.trim(), {
     variant: String(a._first || a.variant || 'neutral'),
     icon:    a.icon ? String(a.icon) : null,
@@ -155,7 +155,7 @@ function _badge(tok, a, ctx) {
   });
 }
 
-function _tag(tok, a, ctx) {
+function _tag(tok, a, _ctx) {
   return AST.tag(tok.body.trim(), {
     color: a.color ? String(a.color) : (a._first || null),
     icon:  a.icon  ? String(a.icon)  : null,
@@ -193,7 +193,7 @@ function _event(tok, a, ctx) {
   });
 }
 
-function _progress(tok, a, ctx) {
+function _progress(tok, a, _ctx) {
   return AST.progress(Number(a.value ?? 0), {
     max:         Number(a.max ?? 100),
     label:       a.label ? String(a.label) : null,
@@ -202,7 +202,7 @@ function _progress(tok, a, ctx) {
   });
 }
 
-function _avatar(tok, a, ctx) {
+function _avatar(tok, a, _ctx) {
   return AST.avatar({
     src:      a.src      ? String(a.src)      : null,
     initials: a.initials ? String(a.initials) : null,
@@ -213,7 +213,7 @@ function _avatar(tok, a, ctx) {
   });
 }
 
-function _icon(tok, a, ctx) {
+function _icon(tok, a, _ctx) {
   const name = String(a._first || a.name || tok.body.trim().split('\n')[0] || '');
   return AST.icon(name, {
     size:  a.size  ? Number(a.size)   : null,

@@ -2,7 +2,7 @@
  * Zolto Phase 5 Test Suite — Native Diagram & Graph Engine
  */
 
-import { parse, render, compile, parseDiagram, renderDiagram } from '../src/zolto.js';
+import { compile, parseDiagram, renderDiagram } from '../src/zolto.js';
 import { P5_FIXTURES } from './fixtures-p5.js';
 import { validateDiagram } from '../src/diagram/validator.js';
 import { DiagramGraph } from '../src/diagram/graph.js';
