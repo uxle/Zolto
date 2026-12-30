@@ -71,7 +71,7 @@ These styles belong in the dedicated files that already exist:
 
 **Confidence:** High (verified by direct file reads and diffs)
 
-**Status:** Open
+**Status:** Resolved (verified: `css/core/variables.css` now contains only `:root` design tokens)
 
 ---
 
@@ -92,7 +92,7 @@ These styles belong in the dedicated files that already exist:
 
 **Confidence:** High (verified by index.html parsing and grep)
 
-**Status:** Open
+**Status:** Resolved (deleted in `42fe208`)
 
 ---
 
@@ -113,7 +113,7 @@ These styles belong in the dedicated files that already exist:
 
 **Confidence:** Medium (sampled top-level files; subdirectories may contain symlinks or be referenced indirectly, but no import chain found)
 
-**Status:** Open
+**Status:** Resolved (deleted in `42fe208`; reachable `js-bundle-export.js` moved to `src/export/`)
 
 ---
 
@@ -142,7 +142,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Confidence:** High (verified by read and manual diff)
 
-**Status:** Open
+**Status:** Resolved (CSS duplicates removed; leftover `spotlight` class removed from `index.html`)
 
 ---
 
@@ -166,7 +166,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Confidence:** High (verified by test harness inspection)
 
-**Status:** Open
+**Status:** Resolved (orphaned root test files removed)
 
 ---
 
@@ -187,7 +187,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Confidence:** High (verified by glob matching and file count)
 
-**Status:** Open
+**Status:** Resolved (`package.json` `check` script now scans `src`, `tests`, `scripts`, and `bin` recursively)
 
 ---
 
@@ -211,7 +211,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Confidence:** High (GitHub Actions documentation and syntax validation)
 
-**Status:** Open
+**Status:** Resolved (`.github/workflows/cd.yml` removed in `42fe208`)
 
 ---
 
@@ -232,7 +232,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Confidence:** High (verified by reading index.html and package.json)
 
-**Status:** Open
+**Status:** Resolved / Known (browser UI loads CDN assets; `package.json` no longer claims zero external deps)
 
 ---
 
@@ -251,7 +251,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Confidence:** High (verified by reading sw.js)
 
-**Status:** Open
+**Status:** Resolved (`sw.js` `zolto-cache-v3` caches all 6 CSS files and `converter.html`)
 
 ---
 
@@ -274,7 +274,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Severity:** Medium (low likelihood, but high impact if exploited — combined with BUG-0008)
 
-**Status:** Open
+**Status:** Partially Resolved (FontAwesome & `html2pdf.js` now have SRI; Google Fonts / Material Symbols omit SRI intentionally per Google guidance)
 
 ---
 
@@ -296,7 +296,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Confidence:** High
 
-**Status:** Open
+**Status:** Resolved (unused config stubs removed)
 
 ---
 
@@ -318,7 +318,7 @@ Minor differences exist (app.css has `min-width: 0; box-sizing: border-box; over
 
 **Confidence:** High
 
-**Status:** Open
+**Status:** Resolved (`data-theme="leonux"` removed from `index.html`; `css/themes/` stubs removed)
 
 ---
 

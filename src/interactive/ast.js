@@ -52,6 +52,7 @@ export const INTERACTIVE_NODE_TYPES = Object.freeze({
   STATE_VAR:       'state_var',
   SHARED_BLOCK:    'shared_block',
   BINDING:         'binding',
+  TEXT:            'text',
 });
 
 // ─── Container nodes ──────────────────────────────────────────────────────────
@@ -491,6 +492,13 @@ export function createBindingNode(expr, context) {
     type:    INTERACTIVE_NODE_TYPES.BINDING,
     expr:    String(expr || ''),
     context: context || null,
+  };
+}
+
+export function createTextNode(text) {
+  return {
+    type: INTERACTIVE_NODE_TYPES.TEXT,
+    text: String(text ?? ''),
   };
 }
 

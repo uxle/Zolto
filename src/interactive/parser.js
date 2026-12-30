@@ -17,6 +17,7 @@ import {
   createFlashcardDeckNode, createFlashcardNode, createPollNode, createPollOptionNode,
   createTaskListNode, createTaskItemNode, createInteractiveTabsNode, createInteractiveTabNode,
   createAccordionNode, createAccordionSectionNode, createStateBlockNode, createStateVarNode,
+  createTextNode,
 } from './ast.js';
 
 // ─── Parser state ─────────────────────────────────────────────────────────────
@@ -154,6 +155,7 @@ function parseNode(p) {
     case TK.KW_ACCORDION:   return parseAccordion(p);
     case TK.KW_STATE:       return parseState(p, 'local');
     case TK.KW_SHARED:      return parseState(p, 'shared');
+    case TK.TEXT:           return parseText(p);
     default:
       p.advance();
       return null;
@@ -683,6 +685,11 @@ function parseAccordion(p) {
   }
   p.expectClose();
   return createAccordionNode(sections);
+}
+
+function parseText(p) {
+  const tok = p.advance();
+  return createTextNode(tok.value || '');
 }
 
 function parseState(p, scope) {
