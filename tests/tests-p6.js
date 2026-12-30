@@ -2,7 +2,7 @@
  * Test Suite for Zolto Phase 6 — Native Charts & Data Visualization Engine
  */
 
-import { parse, compile } from '../src/zolto.js';
+import { compile } from '../src/zolto.js';
 import { parseChart } from '../src/chart/parser.js';
 import { renderChart } from '../src/chart/renderer.js';
 import { validateChart } from '../src/chart/validator.js';

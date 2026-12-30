@@ -73,7 +73,7 @@ export function parseJSONData(jsonText) {
       return { labels, series: [{ name: 'Values', data }] };
     }
     return { labels: [], series: [] };
-  } catch (err) {
+  } catch {
     return { labels: [], series: [] };
   }
 }

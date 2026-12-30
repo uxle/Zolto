@@ -20,7 +20,7 @@ export class CacheManager {
 
   set(key, value, ttlMs = null) {
     if (!key) return;
-    const ttl = ttlMs != null ? Number(ttlMs) : this.defaultTtlMs;
+    const ttl = ttlMs !== null && ttlMs !== undefined ? Number(ttlMs) : this.defaultTtlMs;
     const entry = createCacheEntry(String(key), value, ttl);
     this._store.set(String(key), entry);
   }

@@ -6,7 +6,7 @@
  * npx playwright test tests/e2e/editor.spec.js
  */
 // @ts-check
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('Editor surface — typing, toolbar buttons, keyboard shortcuts', () => {
   test.beforeEach(async ({ page }) => {

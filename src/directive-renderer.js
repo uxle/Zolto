@@ -80,15 +80,13 @@ export function renderDirective(node, ctx, helpers) {
 
 // ─── Embed ────────────────────────────────────────────────────────────────────
 
-const EMBED_ICONS = { youtube:'smart_display', vimeo:'play_circle', figma:'design_services', codepen:'code', codesandbox:'code_blocks', iframe:'open_in_new', image:'image', video:'videocam', audio:'volume_up' };
-
-function _embed(n, ctx, h) {
+function _embed(n, _ctx, _h) {
   const t    = n.embedType;
   const cap  = n.caption ? `\n<figcaption class="zl-embed-cap">${escapeHtml(n.caption)}</figcaption>` : '';
   const lazy = n.lazy ? ' loading="lazy"' : '';
   const title = n.title ? ` title="${escapeAttr(n.title)}"` : '';
   const src  = n.src ? escapeAttr(n.src) : '';
-  let inner  = '';
+  let inner;
 
   if (t === 'image') {
     const alt = escapeAttr(n.alt ?? '');
@@ -208,7 +206,7 @@ function _columns(n, ctx, h) {
 
 // ─── Badge ────────────────────────────────────────────────────────────────────
 
-function _badge(n, ctx, h) {
+function _badge(n, _ctx, _h) {
   const v   = escapeAttr(n.variant);
   const cls = ['zl-badge', `zl-badge-${v}`, ...(n.pill ? ['zl-badge-pill'] : []), ...(n.outline ? ['zl-badge-outline'] : [])].join(' ');
   const icon = n.icon ? `<span class="material-symbols-rounded" style="font-size:1em;font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 20">${escapeHtml(n.icon)}</span>` : '';
@@ -217,7 +215,7 @@ function _badge(n, ctx, h) {
 
 // ─── Tag ──────────────────────────────────────────────────────────────────────
 
-function _tag(n, ctx, h) {
+function _tag(n, _ctx, _h) {
   const col  = n.color ? ` style="color:${escapeAttr(n.color)};border-color:${escapeAttr(n.color)}"` : '';
   const icon = n.icon  ? `<span class="material-symbols-rounded" style="font-size:.9em">${escapeHtml(n.icon)}</span>` : '';
   const inner = `${icon}${escapeHtml(n.value)}`;
@@ -253,7 +251,7 @@ function _timeline(n, ctx, h) {
 
 // ─── Progress ─────────────────────────────────────────────────────────────────
 
-function _progress(n, ctx, h) {
+function _progress(n, _ctx, _h) {
   const pct   = Math.min(100, Math.max(0, Math.round((n.value / n.max) * 100)));
   const hdr   = (n.label || n.showPercent) ? `<div class="zl-progress-hdr">${n.label ? `<span class="zl-progress-label">${escapeHtml(n.label)}</span>` : ''}${n.showPercent ? `<span class="zl-progress-pct">${pct}%</span>` : ''}</div>` : '';
   const bar   = `<div class="zl-progress-bar zl-pb-${escapeAttr(n.color)}" style="width:${pct}%" role="progressbar" aria-valuenow="${n.value}" aria-valuemax="${n.max}" aria-valuemin="0"></div>`;
@@ -262,10 +260,10 @@ function _progress(n, ctx, h) {
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
-function _avatar(n, ctx, h) {
+function _avatar(n, _ctx, _h) {
   const size   = escapeAttr(n.size || 'md');
   const status = n.status ? `<span class="zl-avatar-status zl-st-${escapeAttr(n.status)}"></span>` : '';
-  let inner = '';
+  let inner;
   if (n.src) {
     inner = `<img src="${escapeAttr(n.src)}" alt="${escapeAttr(n.alt ?? '')}" loading="lazy">`;
   } else if (n.initials) {
@@ -279,7 +277,7 @@ function _avatar(n, ctx, h) {
 
 // ─── Icon ─────────────────────────────────────────────────────────────────────
 
-function _icon(n, ctx, h) {
+function _icon(n, _ctx, _h) {
   const sz    = n.size  ? ` style="font-size:${Number(n.size)}px"` : '';
   const col   = n.color ? ` zl-icon-${escapeAttr(n.color)}` : '';
   const aria  = n.label ? ` aria-label="${escapeAttr(n.label)}"` : ` aria-hidden="true"`;

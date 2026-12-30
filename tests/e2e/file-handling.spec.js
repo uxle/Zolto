@@ -6,7 +6,7 @@
  * npx playwright test tests/e2e/file-handling.spec.js
  */
 // @ts-check
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('Open .zl files, save source, filename display', () => {
   test.beforeEach(async ({ page }) => {

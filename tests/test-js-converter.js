@@ -1,8 +1,8 @@
 /**
  * Integration suite for Zolto .zl to .js Standalone Bundle Converter
  */
-import { createSuite, assert, eq } from './runner.js';
-import { generateJsBundle, ZOLTO_EMBEDDED_CSS, ZOLTO_RUNTIME_JS } from '../src/export/js-bundle-export.js';
+import { createSuite, assert } from './runner.js';
+import { generateJsBundle, ZOLTO_EMBEDDED_CSS } from '../src/export/js-bundle-export.js';
 
 const suite = createSuite('Integration · .zl to .js Standalone Converter');
 

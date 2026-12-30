@@ -119,14 +119,14 @@ export class Diagnostics {
   /** @returns {string[]} */
   toErrorStrings() {
     return this.errors.map(d =>
-      `[${d.code}] ${d.message}${d.line != null ? ` (line ${d.line})` : ''}`
+      `[${d.code}] ${d.message}${d.line !== null && d.line !== undefined ? ` (line ${d.line})` : ''}`
     );
   }
 
   /** @returns {string[]} */
   toWarningStrings() {
     return this.warnings.map(d =>
-      `[${d.code}] ${d.message}${d.line != null ? ` (line ${d.line})` : ''}`
+      `[${d.code}] ${d.message}${d.line !== null && d.line !== undefined ? ` (line ${d.line})` : ''}`
     );
   }
 

@@ -403,7 +403,7 @@ function renderListItem(node, tight, ctx) {
 const COPY_JS = `(t=>{var l=[...t.closest('.zl-cb').querySelectorAll('.zl-ln')].map(n=>n.textContent).join('\\n');navigator.clipboard.writeText(l);t.textContent='✓';setTimeout(()=>t.textContent='Copy',1500)})(this)`;
 const COPY_JS_ESCAPED = escapeAttr(COPY_JS);
 
-function renderCodeBlock(node, ctx) {
+function renderCodeBlock(node, _ctx) {
   const lang    = node.lang;
   const title   = node.title;
   const hlLines = node.highlightLines;
@@ -535,7 +535,7 @@ function renderInlineNode(node, ctx) {
     case 'footnote_ref': return renderFootnoteRef(node, ctx);
     case 'variable_ref': {
       const v = ctx.variables.get(node.name);
-      return v != null ? escapeHtml(String(v)) : escapeHtml(`{{${node.name}}}`);
+      return v !== null && v !== undefined ? escapeHtml(String(v)) : escapeHtml(`{{${node.name}}}`);
     }
     // Phase 2 inline nodes
     case 'superscript':  return `<sup>${renderInline(node.children, ctx)}</sup>`;
@@ -619,7 +619,7 @@ function renderMathBlock(node, ctx) {
   return `<div class="zl-math-block-wrap" id="${escapeAttr(id)}"${labelA}>${title}\n<div class="zl-math zl-math-display" role="img" aria-label="${escapeAttr(ariaText)}">${visual}</div>\n<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">${mathml}</span>${number}\n</div>`;
 }
 
-function renderMathInlineNode(node, ctx) {
+function renderMathInlineNode(node, _ctx) {
   if (!node.ast) {
     return `<span class="zl-merror" title="Math parse error">${escapeHtml(node.content)}</span>`;
   }
@@ -631,7 +631,7 @@ function renderMathInlineNode(node, ctx) {
 
 function renderMathRef(node, ctx) {
   const num = ctx.mathLabels?.get(node.refId);
-  if (num == null) {
+  if (num === null || num === undefined) {
     return `<span class="zl-math-ref-broken" title="Undefined equation reference: ${escapeAttr(node.refId)}">(?)</span>`;
   }
   return `<a class="zl-math-ref" href="#${escapeAttr('eq-' + slugify(node.refId))}">(${num})</a>`;

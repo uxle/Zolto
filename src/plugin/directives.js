@@ -57,7 +57,7 @@ export class DirectiveRegistry {
     if (!entry || typeof entry.handler !== 'function') return null;
     try {
       return entry.handler(tok, attrs, ctx);
-    } catch (err) {
+    } catch {
       return null;
     }
   }

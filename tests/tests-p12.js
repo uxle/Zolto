@@ -8,17 +8,16 @@
  */
 
 import {
-  parsePlugin, renderPluginNode, validatePlugin,
-  PluginRegistry, PluginSandbox, createPluginApi,
+  parsePlugin, validatePlugin,
+  PluginRegistry, PluginSandbox,
   checkVersionCompatibility, parsePluginManifestBlock, parsePluginManifestObject,
   compile,
 } from '../src/zolto.js';
 import {
-  createPluginManifest, createPluginDependency, createPluginPermission,
-  createExtensionPoint, createRegisteredDirective, createRegisteredRenderer,
-  createRegisteredTheme, createRegisteredDataProvider, PLUGIN_NODE_TYPES, isPluginNode,
+  createPluginManifest,
+  createRegisteredDirective,
+  createRegisteredTheme, PLUGIN_NODE_TYPES, isPluginNode,
 } from '../src/plugin/ast.js';
-import { PluginDiagnostics } from '../src/plugin/diagnostics.js';
 
 // ─── Tiny test harness ────────────────────────────────────────────────────────
 

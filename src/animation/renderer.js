@@ -21,11 +21,6 @@ function esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-function attr(name, val) {
-  if (val === null || val === undefined || val === false) return '';
-  if (val === true) return ` ${name}`;
-  return ` ${name}="${esc(val)}"`;
-}
 
 function uid(prefix, seed) {
   return `zl-${prefix}-${String(seed || '').replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'el'}`;
@@ -54,12 +49,12 @@ export function renderAnimationNode(node, opts = {}) {
 
 // ─── @animate renderer ────────────────────────────────────────────────────────
 
-function renderAnimationDef(node, opts) {
+function renderAnimationDef(node, _opts) {
   const safeName = String(node.name || 'anim').replace(/[^a-zA-Z0-9_-]/g, '');
   const dur      = `${node.duration}ms`;
   const delay    = node.delay ? `${node.delay}ms` : '0ms';
   const easing   = resolveEasing(node.easing);
-  const iter     = node.iteration == null ? 1 : node.iteration;
+  const iter     = node.iteration === null || node.iteration === undefined ? 1 : node.iteration;
   const dir      = esc(node.direction || 'normal');
   const fill     = esc(node.fillMode  || 'both');
 
@@ -73,7 +68,7 @@ function renderAnimationDef(node, opts) {
   animation: ${kfName} ${dur} ${easing} ${delay} ${iter} ${dir} ${fill};
 }`;
 
-  const staggerDef = node.stagger != null
+  const staggerDef = node.stagger !== null && node.stagger !== undefined
     ? `[data-zl-anim-group="${safeName}"] { --zl-stagger-delay: ${node.stagger}ms; }\n`
     : '';
 
@@ -82,7 +77,7 @@ function renderAnimationDef(node, opts) {
 
 // ─── @keyframes renderer ──────────────────────────────────────────────────────
 
-function renderKeyframesDef(node, opts) {
+function renderKeyframesDef(node, _opts) {
   const css = keyframesToCSS(node);
   if (!css) return '';
   return `<style data-zl-keyframes="${esc(node.name)}">\n@media (prefers-reduced-motion: no-preference) {\n${css}\n}\n</style>`;
@@ -90,7 +85,7 @@ function renderKeyframesDef(node, opts) {
 
 // ─── @timeline renderer ───────────────────────────────────────────────────────
 
-function renderTimeline(node, opts) {
+function renderTimeline(node, _opts) {
   const steps = (node.steps || []).map((step, i) => {
     const delayStyle = step.delay > 0 ? ` style="animation-delay:${step.delay}ms"` : '';
     const highlight  = step.highlight ? ' zl-timeline-step--highlight' : '';
@@ -108,7 +103,7 @@ function renderTimeline(node, opts) {
 
 // ─── @presentation renderer ───────────────────────────────────────────────────
 
-function renderPresentation(node, opts) {
+function renderPresentation(node, _opts) {
   const slides     = node.slides || [];
   const total      = slides.length;
   const ratio      = esc(node.ratio || '16:9');
@@ -120,7 +115,7 @@ function renderPresentation(node, opts) {
   const transition  = esc(node.transition || 'fade');
 
   // Render slides
-  const slidesHTML = slides.map((slide, idx) => renderSlide(slide, idx, total)).join('\n');
+  const slidesHTML = slides.map((slide, idx) => renderSlide(slide, idx)).join('\n');
 
   // Outline navigation
   const outlineItems = slides.map((slide, idx) => {
@@ -148,7 +143,7 @@ ${outlineHTML}
 </div>`;
 }
 
-function renderSlide(slide, idx, total) {
+function renderSlide(slide, idx) {
   const isFirst   = idx === 0;
   const active    = isFirst ? ' zl-slide--active' : '';
   const typeClass = ` zl-slide--${esc(slide.slideType || 'content')}`;
@@ -192,7 +187,7 @@ function renderSlideContent(content) {
 
 // ─── @reveal renderer ────────────────────────────────────────────────────────
 
-function renderRevealTrigger(node, opts) {
+function renderRevealTrigger(node, _opts) {
   const tid   = esc(node.targetId);
   const anim  = node.animation ? ` data-zl-reveal-anim="${esc(node.animation)}"` : '';
   const once  = node.once !== false ? ' data-zl-once' : '';
@@ -202,7 +197,7 @@ function renderRevealTrigger(node, opts) {
 
 // ─── @target renderer ────────────────────────────────────────────────────────
 
-function renderAnimationTarget(node, opts) {
+function renderAnimationTarget(node, _opts) {
   const tid  = esc(node.targetId);
   const anim = esc(node.animationName);
   const del  = node.delay ? ` data-zl-delay="${node.delay}"` : '';

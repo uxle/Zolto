@@ -18,7 +18,7 @@ export class DiagnosticsEngine {
    * @param {object} ast Document AST
    * @returns {ToolingDiagnostics}
    */
-  analyze(src = '', ast = null) {
+  analyze(src = '', _ast = null) {
     const diag = new ToolingDiagnostics();
     const lines = String(src || '').split('\n');
 

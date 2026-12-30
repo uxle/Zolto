@@ -155,5 +155,5 @@ export function createPluginError(pluginName, code, message, meta = {}) {
 const _ALL_PLUGIN_TYPES = new Set(Object.values(PLUGIN_NODE_TYPES));
 
 export function isPluginNode(node) {
-  return node != null && typeof node === 'object' && _ALL_PLUGIN_TYPES.has(node.type);
+  return node !== null && node !== undefined && typeof node === 'object' && _ALL_PLUGIN_TYPES.has(node.type);
 }

@@ -105,5 +105,5 @@ export function createAccessibilityThemePreset(name, options = {}) {
 const _ALL_THEME_TYPES = new Set(Object.values(THEME_NODE_TYPES));
 
 export function isThemeNode(node) {
-  return node != null && typeof node === 'object' && _ALL_THEME_TYPES.has(node.type);
+  return node !== null && node !== undefined && typeof node === 'object' && _ALL_THEME_TYPES.has(node.type);
 }

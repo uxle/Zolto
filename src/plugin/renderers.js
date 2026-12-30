@@ -53,7 +53,7 @@ export class RendererRegistry {
 
     try {
       return entry.renderFn(node, options);
-    } catch (err) {
+    } catch {
       return null;
     }
   }

@@ -329,7 +329,7 @@ test('quizScore: full quiz totals', () => {
     { type: 'fill_blank', answer: 'Paris', caseSensitive: false },
   ]};
   const answers = new Map([[0, 0], [1, false], [2, 'Paris']]);
-  const { total, questions } = quizScore(quiz, answers);
+  const { total } = quizScore(quiz, answers);
   eq(total.earned, 3); eq(total.possible, 3); eq(total.pct, 100);
 });
 

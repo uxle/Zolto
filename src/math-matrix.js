@@ -18,7 +18,7 @@ import * as A from './math-ast.js';
  * @param {{ MATRIX_ENVIRONMENTS: Set<string>, MATRIX_DELIMS: object, MT: object, A: object }} deps
  */
 export function installMatrixMethods(MathParserClass, deps) {
-  const { MATRIX_ENVIRONMENTS, MATRIX_DELIMS, MT } = deps;
+  const { MATRIX_ENVIRONMENTS, MT } = deps;
 
   /**
    * `\begin{name} … \end{name}` — reads the environment name, dispatches
@@ -59,7 +59,6 @@ export function installMatrixMethods(MathParserClass, deps) {
   MathParserClass.prototype.parseMatrixRows = function parseMatrixRows(envName) {
     const rows = [];
     let currentRowCells = [];
-    let guard = 0;
 
     const atRowEnd = () =>
       this.at(MT.NEWLINE) || this.isEnvEnd() || this.isEOF();
@@ -80,7 +79,6 @@ export function installMatrixMethods(MathParserClass, deps) {
       break; // \end{...} or EOF
     }
 
-    if (++guard > 10000) this.error(`Matrix "${envName}" exceeded row safety limit`);
     return rows;
   };
 

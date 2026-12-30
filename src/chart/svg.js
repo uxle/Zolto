@@ -40,7 +40,7 @@ export function buildChartLegend(dataset, theme, width, height, opts = {}) {
   return html;
 }
 
-export function buildChartTitle(title, subtitle, theme, width) {
+export function buildChartTitle(title, subtitle, theme, _width) {
   if (!title && !subtitle) return '';
   let html = `<g class="zl-chart-header">`;
   if (title) {

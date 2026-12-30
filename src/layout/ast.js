@@ -46,15 +46,15 @@ export function createLayoutNode(attrs = {}, children = []) {
   };
 }
 
-export function createHeaderNode(attrs = {}, children = []) {
+export function createHeaderNode(_attrs = {}, children = []) {
   return { type: LAYOUT_NODE_TYPES.HEADER, children };
 }
 
-export function createMainNode(attrs = {}, children = []) {
+export function createMainNode(_attrs = {}, children = []) {
   return { type: LAYOUT_NODE_TYPES.MAIN, children };
 }
 
-export function createFooterNode(attrs = {}, children = []) {
+export function createFooterNode(_attrs = {}, children = []) {
   return { type: LAYOUT_NODE_TYPES.FOOTER, children };
 }
 
@@ -66,7 +66,7 @@ export function createSidebarNode(attrs = {}, children = []) {
   };
 }
 
-export function createNavigationNode(attrs = {}, children = []) {
+export function createNavigationNode(_attrs = {}, children = []) {
   return { type: LAYOUT_NODE_TYPES.NAVIGATION, children };
 }
 

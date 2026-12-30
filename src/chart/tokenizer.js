@@ -27,12 +27,6 @@ export const ChartTokenType = Object.freeze({
   EOF:          'EOF',
 });
 
-const KNOWN_SECTIONS = new Set([
-  'labels:', 'data:', 'series:', 'points:', 'candles:', 'rows:', 'nodes:',
-  'stages:', 'steps:', 'events:', 'xaxis:', 'yaxis:', 'axes:', 'legend:',
-  'tooltip:', 'style:', 'animation:', 'export:', 'transform:', 'stats:',
-  'accessibility:', 'source:', 'dataset:', 'metadata:'
-]);
 
 export function tokenizeChart(sourceStr) {
   const lines = sourceStr.split(/\r?\n/);
@@ -102,7 +96,7 @@ export function tokenizeChart(sourceStr) {
       if (char === '"' || char === "'") {
         const quote = char;
         let strVal = '';
-        let startCol = col;
+        const startCol = col;
         i++; col++;
         while (i < line.length && line[i] !== quote) {
           if (line[i] === '\\' && i + 1 < line.length) {
@@ -134,7 +128,7 @@ export function tokenizeChart(sourceStr) {
       }
 
       // Numbers (supports scientific notation e.g. 1.5e3, 1e-4)
-      if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.test(lineRem) && (i === 0 || /[ \t=\[:,{]/.test(line[i - 1]))) {
+      if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.test(lineRem) && (i === 0 || /[ \t=[:,{]/.test(line[i - 1]))) {
         const numMatch = lineRem.match(/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/);
         if (numMatch) {
           const numStr = numMatch[0];
