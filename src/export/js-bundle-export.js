@@ -609,6 +609,60 @@ export const ZOLTO_EMBEDDED_CSS = `
 // instead of being hand-duplicated here — see that file's header comment for why.
 export const ZOLTO_RUNTIME_JS = initZoltoInteractivity.toString();
 
+function stripCodeBlocksAndDataAttrs(html) {
+  let out = html;
+  // Remove <pre>...</pre> and <code>...</code> blocks using index/tag scans to avoid ReDoS
+  for (const tag of ['pre', 'code']) {
+    const openPrefix = `<${tag}`;
+    const closeTag = `</${tag}>`;
+    let cursor = 0;
+    let built = '';
+    while (cursor < out.length) {
+      const lower = out.toLowerCase();
+      const start = lower.indexOf(openPrefix, cursor);
+      if (start === -1) {
+        built += out.slice(cursor);
+        break;
+      }
+      const afterOpen = out[start + openPrefix.length];
+      if (afterOpen && !/[\s>/]/.test(afterOpen)) {
+        built += out.slice(cursor, start + openPrefix.length);
+        cursor = start + openPrefix.length;
+        continue;
+      }
+      const openEnd = out.indexOf('>', start + openPrefix.length);
+      if (openEnd === -1) {
+        built += out.slice(cursor);
+        break;
+      }
+      const closeStart = lower.indexOf(closeTag, openEnd + 1);
+      if (closeStart === -1) {
+        built += out.slice(cursor, openEnd + 1);
+        cursor = openEnd + 1;
+        continue;
+      }
+      built += out.slice(cursor, start);
+      cursor = closeStart + closeTag.length;
+    }
+    out = built;
+  }
+
+  // Strip data-* attributes outside code blocks
+  return out.replace(/\s+data-[a-z0-9_-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, '');
+}
+
+function hasUnsafeBundleHtml(html) {
+  const sanitized = stripCodeBlocksAndDataAttrs(html);
+  if (/<script\b/i.test(sanitized)) return true;
+
+  const tagMatches = sanitized.match(/<[a-z][^>]*>/gi) || [];
+  for (const tag of tagMatches) {
+    if (/\s+on[a-z]+\s*=/i.test(tag)) return true;
+    if (/(?:href|src|action|formaction)\s*=\s*["']?\s*javascript:/i.test(tag)) return true;
+  }
+  return false;
+}
+
 // ─── Main JS Bundle Generator ────────────────────────────────────────────────
 /**
  * Compile a .zl document source into a standalone .js module or script.
@@ -646,23 +700,11 @@ export function generateJsBundle(sourceZl, options = {}) {
   // markup from trusted source content (e.g. html blocks / rendered SVG). Exclude code
   // blocks and `data-*` attributes before checking for unsafe markup so code samples
   // and copy payloads do not trigger false positives.
-  if (allowUnsafeHtml !== true) {
-    const htmlOutsideCode = compiledBodyHtml
-      .replace(/<pre\b[\s\S]*?<\/pre>/gi, '')
-      .replace(/<code\b[\s\S]*?<\/code>/gi, '')
-      .replace(/\sdata-[a-z0-9_-]+=(?:"[^"]*"|'[^']*')/gi, '');
-
-    const hasUnsafeMarkup =
-      /<script\b/i.test(htmlOutsideCode) ||
-      /\s+on[a-z]+\s*=/i.test(htmlOutsideCode) ||
-      /(?:href|src|action|formaction)\s*=\s*["']?\s*javascript:/i.test(htmlOutsideCode);
-
-    if (hasUnsafeMarkup) {
-      throw new Error(
-        'generateJsBundle blocked potentially unsafe HTML output. ' +
-        'Sanitize untrusted input before compile, or set options.allowUnsafeHtml=true for trusted content.'
-      );
-    }
+  if (allowUnsafeHtml !== true && hasUnsafeBundleHtml(compiledBodyHtml)) {
+    throw new Error(
+      'generateJsBundle blocked potentially unsafe HTML output. ' +
+      'Sanitize untrusted input before compile, or set options.allowUnsafeHtml=true for trusted content.'
+    );
   }
 
   // 2. Wrap HTML inside a styled container

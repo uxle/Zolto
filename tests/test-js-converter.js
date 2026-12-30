@@ -92,6 +92,9 @@ suite.test('allows javascript: inside code blocks but blocks raw unsafe HTML wit
     blocked = true;
   }
   assert(blocked, 'blocks raw script markup by default');
+
+  const allowed = generateJsBundle('<script>alert(1)</script>', { allowUnsafeHtml: true });
+  assert(allowed.html.includes('<script>alert(1)</script>'), 'allows raw script when allowUnsafeHtml is true');
 });
 
 export default suite;
