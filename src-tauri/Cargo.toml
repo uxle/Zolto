@@ -1,0 +1,16 @@
+[package]
+name = "zolto-studio"
+version = "1.0.5"
+description = "Zolto Studio — Extended Markdown document engine"
+authors = ["Zolto Team"]
+edition = "2021"
+
+[lib]
+name = "zolto_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
