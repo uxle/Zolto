@@ -23,6 +23,10 @@ export default [
         console: "readonly",
         setTimeout: "readonly",
         process: "readonly",
+        TextEncoder: "readonly",
+        URL: "readonly",
+        navigator: "readonly",
+        document: "readonly",
         ComponentRegistry: "readonly",
         parseComponent: "readonly",
         renderComponent: "readonly"
