@@ -1,32 +1,57 @@
 /**
- * Zolto Inline Parser — Phase 4
+ * Zolto Inline Parser — High-Performance Plain-Text Batching Engine
  *
  * Phase 1: bold · italic · bold-italic · inline-code · strikethrough
  *           links · images · auto-links · backslash-escapes · hard/soft breaks
  *           variable refs · footnote refs
+ * Phase 2: ^superscript^ · ~subscript~ · ==highlight== · [[kbd]] · &entity;
+ *          smart dashes/ellipsis · [text][id] / [id][] reference links
+ * Phase 4: $expr$ currency-safe inline math · @ref(label) cross-reference
  *
- * Phase 2 adds:
- *   ^superscript^        → <sup>
- *   ~subscript~          → <sub>  (try ~~strike~~ first)
- *   ==highlight==        → <mark>
- *   [[kbd text]]         → <kbd>
- *   &entity; / &#123;    → html_entity node (verbatim in output)
- *   ---  --  ...         → smart dashes / ellipsis (in text buffer)
- *   [text][id]  [id][]   → reference links (resolved via opts.refs)
- *
- * Phase 4 adds:
- *   $expr$               → inline math (Pandoc-style currency-safe delimiter
- *                           matching: a candidate closing $ is rejected if
- *                           immediately followed by a digit, so "$10 or $20"
- *                           never triggers math mode)
- *   @ref(label)          → equation cross-reference
+ * Optimization notes:
+ *   - Uint8Array(128) SPECIAL lookup table batches normal prose runs in one slice()
+ *     instead of advancing 1 char at a time through Tokenizer getters/setters.
+ *   - Fast-path returns immediately when input contains no special triggers.
+ *   - Sticky regexes (flag 'y') parse HTML entities with zero substring allocations.
+ *   - Inline math blank-line check avoids allocating src.slice(pos, ci).
+ *   - applySmart() short-circuits when no '-' or '.' is present.
  */
 
-import * as AST          from './ast.js';
-import { Tokenizer, HTML_ENTITIES } from './tokenizer.js';
-import { parseMath }     from './math-parser.js';
+import * as AST from './ast.js';
+import { HTML_ENTITIES } from './tokenizer.js';
+import { parseMath } from './math-parser.js';
 
 const ESCAPABLE = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
+const XML_ENTITIES = new Set(['amp', 'lt', 'gt', 'quot', 'apos']);
+
+// Sticky regexes for zero-allocation HTML entity matching at arbitrary offsets
+const RE_ENT_NAME = /([a-zA-Z][a-zA-Z0-9]{0,31});/y;
+const RE_ENT_DEC  = /#(\d{1,7});/y;
+const RE_ENT_HEX  = /#[xX]([0-9A-Fa-f]{1,6});/y;
+
+const RE_VAR_NAME = /^[\w$][\w$-]*$/;
+const RE_AUTO_URL = /^[A-Za-z][A-Za-z\d+.-]{1,31}:/;
+const RE_AUTO_EM  = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+// 128-byte ASCII trigger table: 1 = syntax trigger char that may start an inline construct
+const SPECIAL = new Uint8Array(128);
+SPECIAL[10]  = 1; // \n
+SPECIAL[33]  = 1; // !
+SPECIAL[36]  = 1; // $
+SPECIAL[38]  = 1; // &
+SPECIAL[42]  = 1; // *
+SPECIAL[60]  = 1; // <
+SPECIAL[61]  = 1; // =
+SPECIAL[64]  = 1; // @
+SPECIAL[91]  = 1; // [
+SPECIAL[92]  = 1; // \
+SPECIAL[94]  = 1; // ^
+SPECIAL[95]  = 1; // _
+SPECIAL[96]  = 1; // `
+SPECIAL[123] = 1; // {
+SPECIAL[126] = 1; // ~
+
+// ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
  * @param {string}  src
@@ -38,227 +63,290 @@ const ESCAPABLE = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
  */
 export function parseInline(src, opts = {}) {
   if (!src) return [];
-  return new InlineParser(src, opts).parse();
+  const smart = opts.smartPunctuation !== false;
+
+  // Fast path: scan for any trigger character. If none exist, skip allocating
+  // InlineParser altogether and return a single text node directly.
+  const len = src.length;
+  for (let k = 0; k < len; k++) {
+    const code = src.charCodeAt(k);
+    if (code < 128 && SPECIAL[code] === 1) {
+      return new InlineParser(src, opts, smart, k).parse();
+    }
+  }
+  return [AST.text(applySmart(src, smart))];
 }
 
 // ─── Smart punctuation ────────────────────────────────────────────────────────
 
 function applySmart(str, enabled) {
-  if (!enabled) return str;
+  if (!enabled || (str.indexOf('--') === -1 && str.indexOf('...') === -1)) {
+    return str;
+  }
   return str
-    .replace(/---/g, '\u2014')   // em dash
-    .replace(/--/g,  '\u2013')   // en dash
+    .replace(/---/g, '\u2014')    // em dash
+    .replace(/--/g,  '\u2013')    // en dash
     .replace(/\.\.\./g, '\u2026'); // ellipsis
 }
 
 // ─── InlineParser ─────────────────────────────────────────────────────────────
 
 class InlineParser {
-  constructor(src, opts) {
-    this.t    = new Tokenizer(src);
-    this.opts = opts;
+  constructor(src, opts, smart, firstSpecial = 0) {
+    this.src   = src;
+    this.len   = src.length;
+    this.pos   = firstSpecial;
+    this.opts  = opts;
     this.nodes = [];
-    this.buf   = '';
-    this.smart = opts.smartPunctuation !== false;
+    this.buf   = firstSpecial > 0 ? src.slice(0, firstSpecial) : '';
+    this.smart = smart;
   }
-
-  get src() { return this.t.src; }
-  get pos() { return this.t.pos; }
-  set pos(v) { this.t.pos = v; }
-  get len() { return this.t.len; }
-
-  ch(o = 0)        { return this.t.ch(o); }
-  advance(n = 1)   { return this.t.advance(n); }
-  startsWith(s)    { return this.t.startsWith(s); }
-  save()           { return this.t.save(); }
-  restore(p)       { this.t.restore(p); }
-  eof()            { return this.t.eof; }
 
   flush() {
     if (this.buf) {
-      const processed = applySmart(this.buf, this.smart);
-      this.nodes.push(AST.text(processed));
+      this.nodes.push(AST.text(applySmart(this.buf, this.smart)));
       this.buf = '';
     }
   }
 
-  push(node) { this.flush(); this.nodes.push(node); }
+  push(node) {
+    this.flush();
+    this.nodes.push(node);
+  }
 
-  // ── Main loop ──────────────────────────────────────────────────────────
+  // ── Main loop (batches plain text runs between triggers) ───────────────
 
   parse() {
-    while (!this.eof()) this.step();
+    const src = this.src;
+    const len = this.len;
+
+    while (this.pos < len) {
+      const start = this.pos;
+      // Fast-forward over plain characters in a tight integer loop
+      let p = start;
+      while (p < len) {
+        const code = src.charCodeAt(p);
+        if (code < 128 && SPECIAL[code] === 1) break;
+        p++;
+      }
+      if (p > start) {
+        this.buf += src.slice(start, p);
+        this.pos = p;
+        if (p >= len) break;
+      }
+      this.step(src.charCodeAt(this.pos));
+    }
+
     this.flush();
     return this.nodes;
   }
 
-  step() {
-    const c = this.ch();
+  step(code) {
+    const src = this.src;
+    const pos = this.pos;
 
-    // Backslash escape
-    if (c === '\\') {
-      const n = this.ch(1);
-      if (n && ESCAPABLE.test(n)) { this.advance(2); this.buf += n; return; }
-      if (n === '\n') { this.advance(2); this.push(AST.linebreak()); return; }
-    }
-
-    // HTML entity  &name;  &#123;  &#xAB;  (Phase 2)
-    if (c === '&') { if (this.tryHtmlEntity()) return; }
-
-    // Inline code (backticks — no smart punctuation inside)
-    if (c === '`') { if (this.tryCode()) return; }
-
-    // Bold-italic *** / ___ — try longest first
-    if (c === '*' || c === '_') {
-      const run = (() => { let n = 0; while (this.ch(n) === c) n++; return n; })();
-      for (let n = Math.min(run, 3); n >= 1; n--) {
-        if (this.tryEmphasis(c.repeat(n))) return;
+    switch (code) {
+      case 92: { // '\'
+        const n = pos + 1 < this.len ? src[pos + 1] : '';
+        if (n && ESCAPABLE.test(n)) { this.pos = pos + 2; this.buf += n; return; }
+        if (n === '\n') { this.pos = pos + 2; this.push(AST.linebreak()); return; }
+        break;
       }
-      this.buf += this.advance(); return;
+      case 38: // '&'
+        if (this.tryHtmlEntity()) return;
+        break;
+      case 96: // '`'
+        if (this.tryCode()) return;
+        break;
+      case 42: // '*'
+      case 95: { // '_'
+        let run = 0;
+        while (pos + run < this.len && src.charCodeAt(pos + run) === code) run++;
+        const ch = src[pos];
+        for (let n = run < 3 ? run : 3; n >= 1; n--) {
+          if (this.tryEmphasis(ch, n)) return;
+        }
+        this.buf += ch;
+        this.pos = pos + 1;
+        return;
+      }
+      case 126: // '~'
+        if (src.charCodeAt(pos + 1) === 126 && this.tryStrike()) return;
+        if (this.trySubscript()) return;
+        break;
+      case 94: // '^'
+        if (this.trySuperscript()) return;
+        break;
+      case 61: // '='
+        if (src.charCodeAt(pos + 1) === 61 && this.tryHighlight()) return;
+        break;
+      case 91: // '['
+        if (src.charCodeAt(pos + 1) === 91 && this.tryKbd()) return;
+        if (src.charCodeAt(pos + 1) === 94 && this.tryFootnoteRef()) return;
+        if (this.tryLink()) return;
+        break;
+      case 123: // '{'
+        if (src.charCodeAt(pos + 1) === 123 && this.tryVarRef()) return;
+        break;
+      case 33: // '!'
+        if (src.charCodeAt(pos + 1) === 91 && this.tryImage()) return;
+        break;
+      case 36: // '$'
+        if (this.tryInlineMath()) return;
+        break;
+      case 64: // '@'
+        if (src.startsWith('@ref(', pos) && this.tryMathRef()) return;
+        break;
+      case 60: // '<'
+        if (this.tryAutoLink()) return;
+        break;
+      case 10: { // '\n'
+        const hard = this.buf.endsWith('  ') || this.buf.endsWith('\t');
+        if (hard) this.buf = this.buf.replace(/[ \t]+$/, '');
+        this.push(hard ? AST.linebreak() : AST.softbreak());
+        this.pos = pos + 1;
+        return;
+      }
     }
 
-    // Strikethrough ~~  or  subscript ~  (Phase 2)
-    if (c === '~') {
-      if (this.startsWith('~~') && this.tryStrike()) return;
-      if (this.trySubscript())                       return;
-    }
-
-    // Superscript ^text^  (Phase 2)
-    if (c === '^') { if (this.trySuperscript()) return; }
-
-    // Highlight ==text==  (Phase 2)
-    if (c === '=' && this.startsWith('==')) { if (this.tryHighlight()) return; }
-
-    // Keyboard key [[text]]  (Phase 2)
-    if (c === '[' && this.startsWith('[[')) { if (this.tryKbd()) return; }
-
-    // Variable reference  {{name}}
-    if (c === '{' && this.startsWith('{{')) { if (this.tryVarRef()) return; }
-
-    // Footnote reference  [^id]
-    if (c === '[' && this.ch(1) === '^') { if (this.tryFootnoteRef()) return; }
-
-    // Image  ![alt](src)
-    if (c === '!' && this.ch(1) === '[') { if (this.tryImage()) return; }
-
-    // Inline math  $expr$  (Phase 4) — currency-safe delimiter matching
-    if (c === '$') { if (this.tryInlineMath()) return; }
-
-    // Equation cross-reference  @ref(label)  (Phase 4)
-    if (c === '@' && this.startsWith('@ref(')) { if (this.tryMathRef()) return; }
-
-    // Link  [text](url)  or  [text][id]  or  [id][]
-    if (c === '[') { if (this.tryLink()) return; }
-
-    // Auto-link  <url>  <email>
-    if (c === '<') { if (this.tryAutoLink()) return; }
-
-    // Line break
-    if (c === '\n') {
-      const hard = this.buf.endsWith('  ') || this.buf.endsWith('\t');
-      if (hard) this.buf = this.buf.replace(/[ \t]+$/, '');
-      this.flush();
-      this.push(hard ? AST.linebreak() : AST.softbreak());
-      this.advance(); return;
-    }
-
-    this.buf += this.advance();
+    this.buf += src[pos];
+    this.pos = pos + 1;
   }
 
-  // ── HTML entity  (Phase 2) ─────────────────────────────────────────────
+  // ── HTML entity (Phase 2) — sticky regex, zero substring allocation ────
 
   tryHtmlEntity() {
-    const saved = this.save();
-    this.advance(); // skip &
-    // Named entity  &alpha;
-    const nameM = /^([a-zA-Z][a-zA-Z0-9]{0,31});/.exec(this.t.remaining());
-    if (nameM && (nameM[1] in HTML_ENTITIES || ['amp','lt','gt','quot','apos'].includes(nameM[1]))) {
-      this.pos += nameM[0].length;
-      this.push(AST.htmlEntity(nameM[1]));
-      return true;
-    }
-    // Decimal  &#123;
-    const decM = /^#(\d{1,7});/.exec(this.t.remaining());
-    if (decM) { this.pos += decM[0].length; this.push(AST.htmlEntity(`#${decM[1]}`)); return true; }
-    // Hex  &#x1F600;
-    const hexM = /^#[xX]([0-9A-Fa-f]{1,6});/.exec(this.t.remaining());
-    if (hexM) { this.pos += hexM[0].length; this.push(AST.htmlEntity(`#x${hexM[1]}`)); return true; }
+    const start = this.pos + 1;
+    const src = this.src;
+    const c1 = src.charCodeAt(start);
 
-    this.restore(saved);
+    if (c1 === 35) { // '#'
+      RE_ENT_DEC.lastIndex = start;
+      const decM = RE_ENT_DEC.exec(src);
+      if (decM) {
+        this.pos = RE_ENT_DEC.lastIndex;
+        this.push(AST.htmlEntity(`#${decM[1]}`));
+        return true;
+      }
+      RE_ENT_HEX.lastIndex = start;
+      const hexM = RE_ENT_HEX.exec(src);
+      if (hexM) {
+        this.pos = RE_ENT_HEX.lastIndex;
+        this.push(AST.htmlEntity(`#x${hexM[1]}`));
+        return true;
+      }
+      return false;
+    }
+
+    RE_ENT_NAME.lastIndex = start;
+    const nameM = RE_ENT_NAME.exec(src);
+    if (nameM) {
+      const name = nameM[1];
+      if (name in HTML_ENTITIES || XML_ENTITIES.has(name)) {
+        this.pos = RE_ENT_NAME.lastIndex;
+        this.push(AST.htmlEntity(name));
+        return true;
+      }
+    }
     return false;
   }
 
   // ── Inline code ────────────────────────────────────────────────────────
 
   tryCode() {
-    const saved = this.save();
-    let ticks = 0; while (this.ch(ticks) === '`') ticks++;
-    const open = '`'.repeat(ticks); this.advance(ticks);
-    const closeRel = this.findTicks(open);
-    if (closeRel === -1) { this.restore(saved); return false; }
-    let content = this.src.slice(this.pos, this.pos + closeRel);
-    this.advance(closeRel + ticks);
-    if (content.length > 2 && content[0] === ' ' && content[content.length - 1] === ' ')
+    const saved = this.pos;
+    const src = this.src;
+    const len = this.len;
+    let ticks = 0;
+    while (this.pos + ticks < len && src.charCodeAt(this.pos + ticks) === 96) ticks++;
+    this.pos += ticks;
+    const closeRel = this.findTicks(ticks);
+    if (closeRel === -1) { this.pos = saved; return false; }
+    let content = src.slice(this.pos, this.pos + closeRel);
+    this.pos += closeRel + ticks;
+    if (content.length > 2 && content.charCodeAt(0) === 32 && content.charCodeAt(content.length - 1) === 32) {
       content = content.slice(1, -1);
+    }
     this.push(AST.inlineCode(content));
     return true;
   }
 
-  findTicks(open) {
-    const tl = open.length; let j = 0;
-    while (this.pos + j < this.len) {
-      const c = this.src[this.pos + j];
-      if (c === '`') {
-        let run = 0; while (this.src[this.pos + j + run] === '`') run++;
-        if (run === tl) return j; j += run;
-      } else j++;
+  findTicks(tl) {
+    const src = this.src;
+    const len = this.len;
+    const base = this.pos;
+    let j = 0;
+    while (base + j < len) {
+      if (src.charCodeAt(base + j) === 96) {
+        let run = 0;
+        while (base + j + run < len && src.charCodeAt(base + j + run) === 96) run++;
+        if (run === tl) return j;
+        j += run;
+      } else {
+        j++;
+      }
     }
     return -1;
   }
 
   // ── Emphasis ───────────────────────────────────────────────────────────
 
-  tryEmphasis(delim) {
-    const saved = this.save(); const dl = delim.length; const ch = delim[0];
-    if (!this.startsWith(delim)) return false;
-    const nextCh = this.src[this.pos + dl] ?? '';
+  tryEmphasis(ch, dl) {
+    const saved = this.pos;
+    const src = this.src;
+    const nextCh = src[saved + dl];
     if (!nextCh || /\s/.test(nextCh)) return false;
-    if (ch === '_') { const prev = this.pos > 0 ? this.src[this.pos-1] : '\0'; if (/[a-zA-Z0-9]/.test(prev)) return false; }
-    this.advance(dl);
-    const closeRel = this.findClosingDelim(delim);
-    if (closeRel === -1) { this.restore(saved); return false; }
-    const inner = this.src.slice(this.pos, this.pos + closeRel);
-    this.advance(closeRel + dl);
+    if (ch === '_') {
+      const prev = saved > 0 ? src[saved - 1] : '\0';
+      if (/[a-zA-Z0-9]/.test(prev)) return false;
+    }
+    this.pos = saved + dl;
+    const closeRel = this.findClosingDelim(ch, dl);
+    if (closeRel === -1) { this.pos = saved; return false; }
+    const inner = src.slice(this.pos, this.pos + closeRel);
+    this.pos += closeRel + dl;
     const children = parseInline(inner, this.opts);
     this.push(dl === 1 ? AST.italic(children) : dl === 2 ? AST.bold(children) : AST.bold([AST.italic(children)]));
     return true;
   }
 
-  findClosingDelim(delim) {
-    const dl = delim.length; const ch = delim[0]; const src = this.src; let j = 0;
-    while (this.pos + j < this.len) {
-      const c = src[this.pos + j];
-      if (c === '\\') { j += 2; continue; }
-      if (c === '`') {
-        let ticks = 0; while (src[this.pos+j+ticks] === '`') ticks++;
-        const op = '`'.repeat(ticks); j += ticks;
-        while (this.pos+j < this.len) {
-          if (src.startsWith(op, this.pos+j) && src[this.pos+j+ticks] !== '`') { j += ticks; break; } j++;
+  findClosingDelim(ch, dl) {
+    const src = this.src;
+    const len = this.len;
+    const base = this.pos;
+    const chCode = ch.charCodeAt(0);
+    let j = 0;
+    while (base + j < len) {
+      const c = src.charCodeAt(base + j);
+      if (c === 92) { j += 2; continue; } // '\'
+      if (c === 96) { // '`'
+        let ticks = 0;
+        while (base + j + ticks < len && src.charCodeAt(base + j + ticks) === 96) ticks++;
+        j += ticks;
+        while (base + j < len) {
+          if (src.charCodeAt(base + j) === 96) {
+            let run = 0;
+            while (base + j + run < len && src.charCodeAt(base + j + run) === 96) run++;
+            j += run;
+            if (run === ticks) break;
+          } else {
+            j++;
+          }
         }
         continue;
       }
-      if (c === ch) {
-        let run = 0; while (src[this.pos+j+run] === ch) run++;
-        // Only an EXACT run-length match closes this delimiter. A longer or
-        // shorter run (e.g. ** encountered while closing single *) is treated
-        // as a nested delimiter pair and skipped over, so `*a **b** c*` finds
-        // its true closing star after the nested bold span instead of
-        // terminating prematurely at the first asterisk of "**".
+      if (c === chCode) {
+        let run = 0;
+        while (base + j + run < len && src.charCodeAt(base + j + run) === chCode) run++;
         if (run === dl) {
-          if (ch === '_') { const after = src[this.pos+j+run] ?? ''; if (/[a-zA-Z0-9]/.test(after)) { j += run; continue; } }
+          if (chCode === 95) { // '_'
+            const after = src[base + j + run] ?? '';
+            if (/[a-zA-Z0-9]/.test(after)) { j += run; continue; }
+          }
           return j;
         }
-        j += run; continue;
+        j += run;
+        continue;
       }
       j++;
     }
@@ -268,106 +356,114 @@ class InlineParser {
   // ── Strikethrough ──────────────────────────────────────────────────────
 
   tryStrike() {
-    const saved = this.save(); this.advance(2);
-    const ci = this.src.indexOf('~~', this.pos);
-    if (ci === -1 || ci === this.pos) { this.restore(saved); return false; }
-    const inner = this.src.slice(this.pos, ci); this.pos = ci + 2;
-    this.push(AST.strikethrough(parseInline(inner, this.opts))); return true;
+    const start = this.pos + 2;
+    const ci = this.src.indexOf('~~', start);
+    if (ci === -1 || ci === start) return false;
+    const inner = this.src.slice(start, ci);
+    this.pos = ci + 2;
+    this.push(AST.strikethrough(parseInline(inner, this.opts)));
+    return true;
   }
 
-  // ── Subscript  ~text~  (Phase 2) ──────────────────────────────────────
+  // ── Subscript ~text~ (Phase 2) ─────────────────────────────────────────
 
   trySubscript() {
-    const saved = this.save(); this.advance(1);
-    if (this.ch() === '~' || this.eof() || /\s/.test(this.ch())) { this.restore(saved); return false; }
-    const ci = this.src.indexOf('~', this.pos);
-    if (ci === -1 || ci === this.pos || /\s/.test(this.src[ci - 1])) { this.restore(saved); return false; }
-    const inner = this.src.slice(this.pos, ci); this.pos = ci + 1;
-    this.push(AST.subscript(parseInline(inner, this.opts))); return true;
+    const start = this.pos + 1;
+    if (start >= this.len) return false;
+    const first = this.src[start];
+    if (first === '~' || /\s/.test(first)) return false;
+    const ci = this.src.indexOf('~', start);
+    if (ci === -1 || ci === start || /\s/.test(this.src[ci - 1])) return false;
+    const inner = this.src.slice(start, ci);
+    this.pos = ci + 1;
+    this.push(AST.subscript(parseInline(inner, this.opts)));
+    return true;
   }
 
-  // ── Superscript  ^text^  (Phase 2) ────────────────────────────────────
+  // ── Superscript ^text^ (Phase 2) ───────────────────────────────────────
 
   trySuperscript() {
-    const saved = this.save(); this.advance(1);
-    if (this.eof() || /\s/.test(this.ch())) { this.restore(saved); return false; }
-    const ci = this.src.indexOf('^', this.pos);
-    if (ci === -1 || ci === this.pos) { this.restore(saved); return false; }
-    const inner = this.src.slice(this.pos, ci); this.pos = ci + 1;
-    this.push(AST.superscript(parseInline(inner, this.opts))); return true;
+    const start = this.pos + 1;
+    if (start >= this.len || /\s/.test(this.src[start])) return false;
+    const ci = this.src.indexOf('^', start);
+    if (ci === -1 || ci === start) return false;
+    const inner = this.src.slice(start, ci);
+    this.pos = ci + 1;
+    this.push(AST.superscript(parseInline(inner, this.opts)));
+    return true;
   }
 
-  // ── Highlight  ==text==  (Phase 2) ────────────────────────────────────
+  // ── Highlight ==text== (Phase 2) ───────────────────────────────────────
 
   tryHighlight() {
-    const saved = this.save(); this.advance(2);
-    const ci = this.src.indexOf('==', this.pos);
-    if (ci === -1 || ci === this.pos) { this.restore(saved); return false; }
-    const inner = this.src.slice(this.pos, ci); this.pos = ci + 2;
-    this.push(AST.highlight(parseInline(inner, this.opts))); return true;
+    const start = this.pos + 2;
+    const ci = this.src.indexOf('==', start);
+    if (ci === -1 || ci === start) return false;
+    const inner = this.src.slice(start, ci);
+    this.pos = ci + 2;
+    this.push(AST.highlight(parseInline(inner, this.opts)));
+    return true;
   }
 
-  // ── Keyboard key  [[key]]  (Phase 2) ──────────────────────────────────
+  // ── Keyboard key [[key]] (Phase 2) ─────────────────────────────────────
 
   tryKbd() {
-    const saved = this.save(); this.advance(2);
-    const ci = this.src.indexOf(']]', this.pos);
-    if (ci === -1 || ci === this.pos) { this.restore(saved); return false; }
-    const inner = this.src.slice(this.pos, ci).trim(); this.pos = ci + 2;
-    if (!inner) { this.restore(saved); return false; }
-    this.push(AST.kbd(inner)); return true;
+    const start = this.pos + 2;
+    const ci = this.src.indexOf(']]', start);
+    if (ci === -1 || ci === start) return false;
+    const inner = this.src.slice(start, ci).trim();
+    if (!inner) return false;
+    this.pos = ci + 2;
+    this.push(AST.kbd(inner));
+    return true;
   }
 
-  // ── Variable reference  {{name}} ──────────────────────────────────────
+  // ── Variable reference {{name}} ────────────────────────────────────────
 
   tryVarRef() {
-    const saved = this.save(); this.advance(2);
-    const ci = this.src.indexOf('}}', this.pos);
-    if (ci === -1) { this.restore(saved); return false; }
-    const name = this.src.slice(this.pos, ci).trim(); this.pos = ci + 2;
-    if (/^[\w$][\w$-]*$/.test(name)) { this.push(AST.variableRef(name)); return true; }
-    this.restore(saved); return false;
+    const start = this.pos + 2;
+    const ci = this.src.indexOf('}}', start);
+    if (ci === -1) return false;
+    const name = this.src.slice(start, ci).trim();
+    if (!RE_VAR_NAME.test(name)) return false;
+    this.pos = ci + 2;
+    this.push(AST.variableRef(name));
+    return true;
   }
 
-  // ── Footnote reference  [^id] ─────────────────────────────────────────
+  // ── Footnote reference [^id] ───────────────────────────────────────────
 
   tryFootnoteRef() {
-    const saved = this.save(); this.advance(2);
-    const ci = this.src.indexOf(']', this.pos);
-    if (ci === -1) { this.restore(saved); return false; }
-    const id = this.src.slice(this.pos, ci).trim(); this.pos = ci + 1;
-    if (id) { this.push(AST.footnoteRef(id, 0)); return true; }
-    this.restore(saved); return false;
+    const start = this.pos + 2;
+    const ci = this.src.indexOf(']', start);
+    if (ci === -1) return false;
+    const id = this.src.slice(start, ci).trim();
+    if (!id) return false;
+    this.pos = ci + 1;
+    this.push(AST.footnoteRef(id, 0));
+    return true;
   }
 
-  // ── Inline math  $expr$  (Phase 4) ──────────────────────────────────────
-  //
-  // Currency-safe delimiter matching (Pandoc's tex_math_dollars rule):
-  //   a) opening $ must NOT be followed by whitespace
-  //   b) the candidate closing $ must NOT be preceded by whitespace
-  //   c) the candidate closing $ must NOT be immediately followed by a digit
-  //      — this is what correctly rejects "It costs $10 or $20": the first
-  //      candidate closer (before "20") is followed by '2', so it's rejected,
-  //      and since no OTHER $ exists before the paragraph ends, the whole
-  //      span falls back to literal text.
-  //   d) the span must not cross a blank-line (paragraph) boundary
+  // ── Inline math $expr$ (Phase 4) — currency-safe delimiter matching ────
 
   tryInlineMath() {
-    const saved = this.save();
-    this.advance(); // opening $
-    if (/\s/.test(this.ch())) { this.restore(saved); return false; }
+    const start = this.pos + 1;
+    const src = this.src;
+    if (start >= this.len || /\s/.test(src[start])) return false;
 
-    let searchFrom = this.pos;
+    const nextBlankLine = src.indexOf('\n\n', start);
+    let searchFrom = start;
     for (;;) {
-      const ci = this.src.indexOf('$', searchFrom);
-      if (ci === -1) { this.restore(saved); return false; }
-      const before = this.src[ci - 1];
-      const after  = this.src[ci + 1] ?? '';
-      const crossesBlankLine = this.src.slice(this.pos, ci).includes('\n\n');
-      if (crossesBlankLine) { this.restore(saved); return false; }
-      if (/\s/.test(before) || /[0-9]/.test(after)) { searchFrom = ci + 1; continue; }
-      // Valid closing delimiter found.
-      const content = this.src.slice(this.pos, ci);
+      const ci = src.indexOf('$', searchFrom);
+      if (ci === -1) return false;
+      if (nextBlankLine !== -1 && nextBlankLine < ci) return false;
+      const before = src[ci - 1];
+      const after  = src[ci + 1] ?? '';
+      if (/\s/.test(before) || (after >= '0' && after <= '9')) {
+        searchFrom = ci + 1;
+        continue;
+      }
+      const content = src.slice(start, ci);
       this.pos = ci + 1;
       const { ast, errors } = parseMath(content);
       this.push(AST.mathInline(content, ast, { parseErrors: errors }));
@@ -375,105 +471,141 @@ class InlineParser {
     }
   }
 
-  // ── Equation cross-reference  @ref(label)  (Phase 4) ────────────────────
+  // ── Equation cross-reference @ref(label) (Phase 4) ─────────────────────
 
   tryMathRef() {
-    const saved = this.save(); this.advance(5); // '@ref('
-    const ci = this.src.indexOf(')', this.pos);
-    if (ci === -1) { this.restore(saved); return false; }
-    const id = this.src.slice(this.pos, ci).trim(); this.pos = ci + 1;
-    if (!id) { this.restore(saved); return false; }
+    const start = this.pos + 5; // '@ref('
+    const ci = this.src.indexOf(')', start);
+    if (ci === -1) return false;
+    const id = this.src.slice(start, ci).trim();
+    if (!id) return false;
+    this.pos = ci + 1;
     this.push(AST.mathRef(id));
     return true;
   }
 
-  // ── Image  ![alt](src "title") ────────────────────────────────────────
+  // ── Image ![alt](src "title") ──────────────────────────────────────────
 
   tryImage() {
-    const saved = this.save(); this.advance(2);
-    const ae = this.matchBracket(); if (ae === -1) { this.restore(saved); return false; }
-    const alt = this.src.slice(this.pos, this.pos + ae); this.advance(ae + 1);
-    if (this.ch() !== '(') { this.restore(saved); return false; }
-    this.advance(1);
-    const de = this.matchParen(); if (de === -1) { this.restore(saved); return false; }
-    const dest = this.src.slice(this.pos, this.pos + de).trim(); this.advance(de + 1);
+    const saved = this.pos;
+    const src = this.src;
+    this.pos = saved + 2;
+    const ae = this.matchBracket();
+    if (ae === -1) { this.pos = saved; return false; }
+    const alt = src.slice(this.pos, this.pos + ae);
+    this.pos += ae + 1;
+    if (src.charCodeAt(this.pos) !== 40) { this.pos = saved; return false; } // '('
+    this.pos++;
+    const de = this.matchParen();
+    if (de === -1) { this.pos = saved; return false; }
+    const dest = src.slice(this.pos, this.pos + de).trim();
+    this.pos += de + 1;
     const { href: src2, title } = parseLinkDest(dest);
-    this.push(AST.image(src2, alt, { title, lazy: true })); return true;
+    this.push(AST.image(src2, alt, { title, lazy: true }));
+    return true;
   }
 
-  // ── Link  [text](url)  or  [text][id]  or  [id][]  (Phase 2) ─────────
+  // ── Link [text](url) or [text][id] or [id][] (Phase 2) ─────────────────
 
   tryLink() {
-    const saved = this.save(); this.advance(1);
-    const te = this.matchBracket(); if (te === -1) { this.restore(saved); return false; }
-    const textSrc = this.src.slice(this.pos, this.pos + te); this.advance(te + 1);
+    const saved = this.pos;
+    const src = this.src;
+    this.pos = saved + 1;
+    const te = this.matchBracket();
+    if (te === -1) { this.pos = saved; return false; }
+    const textSrc = src.slice(this.pos, this.pos + te);
+    this.pos += te + 1;
 
-    // Inline link  [text](url)
-    if (this.ch() === '(') {
-      this.advance(1);
-      const de = this.matchParen(); if (de === -1) { this.restore(saved); return false; }
-      const dest = this.src.slice(this.pos, this.pos + de).trim(); this.advance(de + 1);
+    // Inline link [text](url)
+    if (src.charCodeAt(this.pos) === 40) { // '('
+      this.pos++;
+      const de = this.matchParen();
+      if (de === -1) { this.pos = saved; return false; }
+      const dest = src.slice(this.pos, this.pos + de).trim();
+      this.pos += de + 1;
       const { href, title } = parseLinkDest(dest);
-      const children = parseInline(textSrc, this.opts);
-      this.push(AST.link(href, children, title)); return true;
+      this.push(AST.link(href, parseInline(textSrc, this.opts), title));
+      return true;
     }
 
-    // Reference link  [text][id]  or  [id][]  (Phase 2)
-    if (this.ch() === '[') {
-      const rSaved = this.save(); this.advance(1);
+    // Reference link [text][id] or [id][] (Phase 2)
+    if (src.charCodeAt(this.pos) === 91) { // '['
+      const rSaved = this.pos;
+      this.pos++;
       const re = this.matchBracket();
       if (re !== -1) {
-        const refId = this.src.slice(this.pos, this.pos + re).trim().toLowerCase(); this.advance(re + 1);
-        const lookupId = refId || textSrc.toLowerCase(); // [id][] → use text as key
+        const refId = src.slice(this.pos, this.pos + re).trim().toLowerCase();
+        this.pos += re + 1;
+        const lookupId = refId || textSrc.toLowerCase();
         const refs = this.opts.refs;
         if (refs && refs.has(lookupId)) {
           const ref = refs.get(lookupId);
-          const children = parseInline(textSrc, this.opts);
-          this.push(AST.link(ref.href, children, ref.title)); return true;
+          this.push(AST.link(ref.href, parseInline(textSrc, this.opts), ref.title));
+          return true;
         }
-        // Unresolved reference — emit as refLink for diagnostics
-        this.push(AST.refLink(lookupId, parseInline(textSrc, this.opts))); return true;
+        this.push(AST.refLink(lookupId, parseInline(textSrc, this.opts)));
+        return true;
       }
-      this.restore(rSaved);
+      this.pos = rSaved;
     }
 
-    this.restore(saved); return false;
+    this.pos = saved;
+    return false;
   }
 
   // ── Auto-link ──────────────────────────────────────────────────────────
 
   tryAutoLink() {
-    const saved = this.save(); this.advance(1);
-    const ci = this.src.indexOf('>', this.pos);
-    if (ci === -1) { this.restore(saved); return false; }
-    const content = this.src.slice(this.pos, ci);
-    if (/\s/.test(content) || !content) { this.restore(saved); return false; }
-    const isUrl   = /^[A-Za-z][A-Za-z\d+.-]{1,31}:/.test(content);
-    const isEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(content);
-    if (!isUrl && !isEmail) { this.restore(saved); return false; }
+    const start = this.pos + 1;
+    const ci = this.src.indexOf('>', start);
+    if (ci === -1) return false;
+    const content = this.src.slice(start, ci);
+    if (!content || /\s/.test(content)) return false;
+    const isUrl   = RE_AUTO_URL.test(content);
+    const isEmail = !isUrl && RE_AUTO_EM.test(content);
+    if (!isUrl && !isEmail) return false;
     this.pos = ci + 1;
     const href = isEmail && !content.startsWith('mailto:') ? `mailto:${content}` : content;
-    this.push(AST.link(href, [AST.text(content)])); return true;
+    this.push(AST.link(href, [AST.text(content)]));
+    return true;
   }
 
   // ── Bracket / paren helpers ────────────────────────────────────────────
 
   matchBracket() {
-    let depth = 0; let j = 0;
-    while (this.pos + j < this.len) {
-      const c = this.src[this.pos + j];
-      if (c === '\\') { j += 2; continue; }
-      if (c === '[') depth++; if (c === ']') { if (depth === 0) return j; depth--; } j++;
+    const src = this.src;
+    const len = this.len;
+    const base = this.pos;
+    let depth = 0;
+    let j = 0;
+    while (base + j < len) {
+      const c = src.charCodeAt(base + j);
+      if (c === 92) { j += 2; continue; } // '\'
+      if (c === 91) depth++;              // '['
+      else if (c === 93) {                // ']'
+        if (depth === 0) return j;
+        depth--;
+      }
+      j++;
     }
     return -1;
   }
 
   matchParen() {
-    let depth = 0; let j = 0;
-    while (this.pos + j < this.len) {
-      const c = this.src[this.pos + j];
-      if (c === '\\') { j += 2; continue; }
-      if (c === '(') depth++; if (c === ')') { if (depth === 0) return j; depth--; } j++;
+    const src = this.src;
+    const len = this.len;
+    const base = this.pos;
+    let depth = 0;
+    let j = 0;
+    while (base + j < len) {
+      const c = src.charCodeAt(base + j);
+      if (c === 92) { j += 2; continue; } // '\'
+      if (c === 40) depth++;              // '('
+      else if (c === 41) {                // ')'
+        if (depth === 0) return j;
+        depth--;
+      }
+      j++;
     }
     return -1;
   }
@@ -483,13 +615,19 @@ class InlineParser {
 
 function parseLinkDest(inner) {
   if (!inner) return { href: '', title: null };
-  const angle = inner.match(/^<([^>]*)>(.*)/);
-  if (angle) return { href: angle[1], title: parseLinkTitle(angle[2].trim()) };
-  let depth = 0; let i = 0;
+  if (inner.charCodeAt(0) === 60) { // '<'
+    const close = inner.indexOf('>');
+    if (close !== -1) {
+      return { href: inner.slice(1, close), title: parseLinkTitle(inner.slice(close + 1).trim()) };
+    }
+  }
+  let depth = 0;
+  let i = 0;
   while (i < inner.length) {
-    if (inner[i] === '(') depth++;
-    else if (inner[i] === ')') depth--;
-    else if (inner[i] === ' ' && depth === 0) break;
+    const c = inner.charCodeAt(i);
+    if (c === 40) depth++;
+    else if (c === 41) depth--;
+    else if (c === 32 && depth === 0) break;
     i++;
   }
   return { href: inner.slice(0, i), title: parseLinkTitle(inner.slice(i).trim()) };
@@ -497,6 +635,12 @@ function parseLinkDest(inner) {
 
 function parseLinkTitle(str) {
   if (!str) return null;
-  const m = str.match(/^"([^"]*)"$/) || str.match(/^'([^']*)'$/) || str.match(/^\(([^)]*)\)$/);
-  return m ? m[1] : null;
+  const first = str[0];
+  const last  = str[str.length - 1];
+  if ((first === '"' && last === '"') ||
+      (first === "'" && last === "'") ||
+      (first === '(' && last === ')')) {
+    return str.slice(1, -1);
+  }
+  return null;
 }

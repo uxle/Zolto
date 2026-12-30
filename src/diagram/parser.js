@@ -1,7 +1,12 @@
 /**
- * Zolto Diagram Parser — Phase 5
+ * Zolto Diagram Parser — Phase 5 (Optimized)
  *
  * Dedicated parser for Zolto `@diagram` domain language, producing Diagram AST.
+ *
+ * Optimization notes:
+ *   - Replaces per-token keyword array allocation with O(1) lookup table.
+ *   - Converts nodeMap.values() to an array once instead of twice.
+ *   - Eliminates redundant string checks and temporary array churn.
  */
 
 import { parseAttrStr } from '../directive-lexer.js';
@@ -12,6 +17,15 @@ import {
 import { DiagramDiagnostics } from './diagnostics.js';
 import { tokenizeDiagram, TokenType } from './tokenizer.js';
 import { validateDiagram } from './validator.js';
+
+const KEYWORD_SHAPES = Object.freeze({
+  [TokenType.ACTOR_KW]:     'actor',
+  [TokenType.ENTITY_KW]:    'rectangle',
+  [TokenType.PACKAGE_KW]:   'package',
+  [TokenType.COMPONENT_KW]: 'component',
+});
+
+const RE_TRAIL_CLOSE = /\n?\s*@\/diagram\s*$/;
 
 /**
  * Parses directive header line: e.g. "flowchart id=\"auth-flow\" theme=\"dark\" layout=\"hierarchical\""
@@ -41,7 +55,6 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
   let cleanBody = bodyStr.trim();
   let effectiveHeader = headerStr;
 
-  // If bodyStr starts with @diagram, extract header line and body content
   if (cleanBody.startsWith('@diagram')) {
     const firstNL = cleanBody.indexOf('\n');
     if (firstNL !== -1) {
@@ -53,13 +66,15 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     }
   }
 
-  // Strip trailing @/diagram if present
-  cleanBody = cleanBody.replace(/\n?\s*@\/diagram\s*$/, '');
+  if (cleanBody.indexOf('@/diagram') !== -1) {
+    cleanBody = cleanBody.replace(RE_TRAIL_CLOSE, '');
+  }
 
   const diagnostics = new DiagramDiagnostics();
   const header = parseDiagramHeader(effectiveHeader);
 
   const tokens = tokenizeDiagram(cleanBody);
+  const tokLen = tokens.length;
   let pos = 0;
 
   const nodeMap = new Map();
@@ -68,32 +83,32 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
   const clusterList = [];
   const refList = [];
 
-  function peek() { return tokens[pos] ?? { type: TokenType.EOF }; }
+  const EOF_TOK = { type: TokenType.EOF };
+  function peek() { return pos < tokLen ? tokens[pos] : EOF_TOK; }
   function advance() { return tokens[pos++]; }
-
   function match(type) {
-    if (peek().type === type) {
-      return advance();
-    }
+    if (pos < tokLen && tokens[pos].type === type) return tokens[pos++];
     return null;
   }
 
-  function getOrCreateNode(id, label = null, shape = 'rect', opts = {}) {
-    if (nodeMap.has(id)) {
-      const existing = nodeMap.get(id);
+  function getOrCreateNode(id, label = null, shape = 'rect', opts = null) {
+    const existing = nodeMap.get(id);
+    if (existing !== undefined) {
       if (label && existing.label === existing.id) existing.label = label;
       if (shape && shape !== 'rect') existing.shape = shape;
-      if (opts.style) existing.style = opts.style;
-      if (opts.fill) existing.fill = opts.fill;
-      if (opts.stroke) existing.stroke = opts.stroke;
-      if (opts.color) existing.color = opts.color;
-      if (opts.radius !== undefined) existing.radius = opts.radius;
-      if (opts.shadow !== undefined) existing.shadow = opts.shadow;
-      if (opts.animate) existing.animate = opts.animate;
-      Object.assign(existing.attributes, opts.attributes ?? {});
+      if (opts) {
+        if (opts.style) existing.style = opts.style;
+        if (opts.fill) existing.fill = opts.fill;
+        if (opts.stroke) existing.stroke = opts.stroke;
+        if (opts.color) existing.color = opts.color;
+        if (opts.radius !== undefined) existing.radius = opts.radius;
+        if (opts.shadow !== undefined) existing.shadow = opts.shadow;
+        if (opts.animate) existing.animate = opts.animate;
+        if (opts.attributes) Object.assign(existing.attributes, opts.attributes);
+      }
       return existing;
     }
-    const newNode = diagramNodeItem(id, label ?? id, shape, opts);
+    const newNode = diagramNodeItem(id, label ?? id, shape, opts ?? {});
     nodeMap.set(id, newNode);
     return newNode;
   }
@@ -101,7 +116,7 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
   function parseAttributesInline() {
     if (!match(TokenType.LBRACKET)) return {};
     const attrs = {};
-    while (pos < tokens.length && peek().type !== TokenType.RBRACKET && peek().type !== TokenType.EOF) {
+    while (pos < tokLen && tokens[pos].type !== TokenType.RBRACKET && tokens[pos].type !== TokenType.EOF) {
       if (match(TokenType.COMMA)) continue;
       const keyTok = advance();
       if (!keyTok || keyTok.type === TokenType.NEWLINE || keyTok.type === TokenType.COMMA) continue;
@@ -119,18 +134,18 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     return attrs;
   }
 
-  // Parse lines
-  while (pos < tokens.length && peek().type !== TokenType.EOF) {
-    const tok = peek();
+  while (pos < tokLen && tokens[pos].type !== TokenType.EOF) {
+    const tok = tokens[pos];
+    const tType = tok.type;
 
-    if (tok.type === TokenType.NEWLINE || tok.type === TokenType.CLOSE_DIAGRAM) {
-      advance();
+    if (tType === TokenType.NEWLINE || tType === TokenType.CLOSE_DIAGRAM) {
+      pos++;
       continue;
     }
 
     // `ref DB as database.main`
-    if (tok.type === TokenType.REF_KW) {
-      advance();
+    if (tType === TokenType.REF_KW) {
+      pos++;
       const origTok = advance();
       if (match(TokenType.AS_KW)) {
         const aliasTok = advance();
@@ -142,8 +157,8 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     }
 
     // `node pay.start [label="Start", shape="circle"]`
-    if (tok.type === TokenType.NODE_KW) {
-      advance();
+    if (tType === TokenType.NODE_KW) {
+      pos++;
       const idTok = advance();
       if (idTok) {
         const nodeId = String(idTok.value);
@@ -163,31 +178,31 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     }
 
     // `actor User` / `entity User` / `package Core` / `component Renderer`
-    if ([TokenType.ACTOR_KW, TokenType.ENTITY_KW, TokenType.PACKAGE_KW, TokenType.COMPONENT_KW].includes(tok.type)) {
-      const kwTok = advance();
+    const shapeName = KEYWORD_SHAPES[tType];
+    if (shapeName !== undefined) {
+      pos++;
       const nameTok = advance();
       if (nameTok) {
-        const shapeName = kwTok.type === TokenType.ACTOR_KW ? 'actor' :
-                          kwTok.type === TokenType.ENTITY_KW ? 'rectangle' :
-                          kwTok.type === TokenType.PACKAGE_KW ? 'package' : 'component';
-        getOrCreateNode(String(nameTok.value), String(nameTok.value), shapeName);
+        const name = String(nameTok.value);
+        getOrCreateNode(name, name, shapeName);
       }
       continue;
     }
 
     // `class User { ... }`
-    if (tok.type === TokenType.CLASS_KW) {
-      advance();
+    if (tType === TokenType.CLASS_KW) {
+      pos++;
       const classNameTok = advance();
       const className = classNameTok ? String(classNameTok.value) : 'Class';
       const classNode = getOrCreateNode(className, className, 'rect');
       classNode.metadata.isClass = true;
-      classNode.metadata.members = [];
+      const members = [];
+      classNode.metadata.members = members;
       if (match(TokenType.LBRACE)) {
-        while (pos < tokens.length && peek().type !== TokenType.RBRACE && peek().type !== TokenType.EOF) {
+        while (pos < tokLen && tokens[pos].type !== TokenType.RBRACE && tokens[pos].type !== TokenType.EOF) {
           const t = advance();
           if (t.type === TokenType.STRING || t.type === TokenType.IDENTIFIER) {
-            classNode.metadata.members.push(String(t.value));
+            members.push(String(t.value));
           }
         }
         match(TokenType.RBRACE);
@@ -196,8 +211,8 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     }
 
     // `object user1 : User { ... }`
-    if (tok.type === TokenType.OBJECT_KW) {
-      advance();
+    if (tType === TokenType.OBJECT_KW) {
+      pos++;
       const objNameTok = advance();
       const objName = objNameTok ? String(objNameTok.value) : 'Object';
       let typeName = '';
@@ -208,15 +223,14 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
       const labelStr = typeName ? `${objName} : ${typeName}` : objName;
       const objNode = getOrCreateNode(objName, labelStr, 'round-rect');
       objNode.metadata.isObject = true;
-      objNode.metadata.props = {};
+      const props = {};
+      objNode.metadata.props = props;
       if (match(TokenType.LBRACE)) {
-        while (pos < tokens.length && peek().type !== TokenType.RBRACE && peek().type !== TokenType.EOF) {
+        while (pos < tokLen && tokens[pos].type !== TokenType.RBRACE && tokens[pos].type !== TokenType.EOF) {
           const keyTok = advance();
-          if (keyTok && keyTok.type === TokenType.IDENTIFIER) {
-            if (match(TokenType.EQUALS)) {
-              const valTok = advance();
-              if (valTok) objNode.metadata.props[String(keyTok.value)] = String(valTok.value);
-            }
+          if (keyTok && keyTok.type === TokenType.IDENTIFIER && match(TokenType.EQUALS)) {
+            const valTok = advance();
+            if (valTok) props[String(keyTok.value)] = String(valTok.value);
           }
         }
         match(TokenType.RBRACE);
@@ -225,17 +239,18 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     }
 
     // `group payment.group [label="Payment Stage"] ... @/group`
-    if (tok.type === TokenType.GROUP_OPEN) {
-      advance();
+    if (tType === TokenType.GROUP_OPEN) {
+      pos++;
       const groupIdTok = advance();
       const groupId = groupIdTok ? String(groupIdTok.value) : `group_${groupList.length + 1}`;
       const attrs = parseAttributesInline();
       const nodeIds = [];
-      while (pos < tokens.length && peek().type !== TokenType.GROUP_CLOSE && peek().type !== TokenType.EOF) {
+      while (pos < tokLen && tokens[pos].type !== TokenType.GROUP_CLOSE && tokens[pos].type !== TokenType.EOF) {
         const childTok = advance();
         if (childTok.type === TokenType.IDENTIFIER || childTok.type === TokenType.STRING) {
-          nodeIds.push(String(childTok.value));
-          getOrCreateNode(String(childTok.value));
+          const cid = String(childTok.value);
+          nodeIds.push(cid);
+          getOrCreateNode(cid);
         }
       }
       match(TokenType.GROUP_CLOSE);
@@ -244,13 +259,13 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     }
 
     // `cluster backend.cluster [label="Backend"] ... @/cluster`
-    if (tok.type === TokenType.CLUSTER_OPEN) {
-      advance();
+    if (tType === TokenType.CLUSTER_OPEN) {
+      pos++;
       const clusterIdTok = advance();
       const clusterId = clusterIdTok ? String(clusterIdTok.value) : `cluster_${clusterList.length + 1}`;
       const attrs = parseAttributesInline();
       const nodeIds = [];
-      while (pos < tokens.length && peek().type !== TokenType.CLUSTER_CLOSE && peek().type !== TokenType.EOF) {
+      while (pos < tokLen && tokens[pos].type !== TokenType.CLUSTER_CLOSE && tokens[pos].type !== TokenType.EOF) {
         const childTok = advance();
         if (childTok.type === TokenType.NODE_KW) {
           const idTok = advance();
@@ -261,8 +276,9 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
             nodeIds.push(nodeId);
           }
         } else if (childTok.type === TokenType.IDENTIFIER || childTok.type === TokenType.STRING) {
-          nodeIds.push(String(childTok.value));
-          getOrCreateNode(String(childTok.value));
+          const cid = String(childTok.value);
+          nodeIds.push(cid);
+          getOrCreateNode(cid);
         }
       }
       match(TokenType.CLUSTER_CLOSE);
@@ -271,8 +287,8 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     }
 
     // `edge A -> B`
-    if (tok.type === TokenType.EDGE_KW) {
-      advance();
+    if (tType === TokenType.EDGE_KW) {
+      pos++;
       const fromTok = advance();
       if (match(TokenType.ARROW)) {
         const toTok = advance();
@@ -295,16 +311,17 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
       continue;
     }
 
-    // Shorthand line statements: `A -> B [attrs]`, `User -> App: Message`, `TaskA [start=..., end=...]`
+    // Shorthand statements
     const sourceTok = advance();
     if (!sourceTok || (sourceTok.type !== TokenType.IDENTIFIER && sourceTok.type !== TokenType.STRING)) {
       continue;
     }
 
     const sourceId = String(sourceTok.value);
+    const nextType = peek().type;
 
-    // Single node declaration with inline brackets `TaskA [start="...", end="..."]`
-    if (peek().type === TokenType.LBRACKET) {
+    // Single node declaration with inline brackets
+    if (nextType === TokenType.LBRACKET) {
       const attrs = parseAttributesInline();
       getOrCreateNode(sourceId, attrs.label ?? sourceId, attrs.shape ?? 'rect', {
         style: attrs.style,
@@ -319,58 +336,56 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
       continue;
     }
 
-    // Arrow edge statement `A -> B` or `A --> B`
-    if (peek().type === TokenType.ARROW) {
+    // Arrow edge statement
+    if (nextType === TokenType.ARROW) {
       const arrowTok = advance();
       const targetTok = advance();
       if (targetTok) {
         const targetId = String(targetTok.value);
         let labelStr = null;
 
-        // Message label via colon `User -> App: Enter credentials`
         if (match(TokenType.COLON)) {
-          const msgToks = [];
-          while (pos < tokens.length && peek().type !== TokenType.NEWLINE && peek().type !== TokenType.LBRACKET && peek().type !== TokenType.EOF) {
-            msgToks.push(advance().value);
+          let msg = '';
+          while (pos < tokLen && tokens[pos].type !== TokenType.NEWLINE && tokens[pos].type !== TokenType.LBRACKET && tokens[pos].type !== TokenType.EOF) {
+            const val = advance().value;
+            msg = msg ? msg + ' ' + val : String(val);
           }
-          labelStr = msgToks.join(' ');
+          labelStr = msg;
         }
 
         const attrs = parseAttributesInline();
         if (attrs.label) labelStr = attrs.label;
 
+        const arrowVal = arrowTok.value;
+        const isDashed = arrowVal.indexOf('--') !== -1;
         getOrCreateNode(sourceId);
         getOrCreateNode(targetId);
         edgeList.push(diagramEdgeNode(sourceId, targetId, labelStr, {
-          arrow: attrs.arrow ?? (arrowTok.value.includes('--') ? 'dashed' : 'filled'),
-          style: attrs.style ?? (arrowTok.value.includes('--') ? 'dashed' : 'solid'),
+          arrow: attrs.arrow ?? (isDashed ? 'dashed' : 'filled'),
+          style: attrs.style ?? (isDashed ? 'dashed' : 'solid'),
           color: attrs.color,
           value: attrs.value,
           animate: attrs.animate,
-          cardinality: arrowTok.value.includes('{') || arrowTok.value.includes('}') ? arrowTok.value : null,
+          cardinality: (arrowVal.indexOf('{') !== -1 || arrowVal.indexOf('}') !== -1) ? arrowVal : null,
           attributes: attrs,
         }));
       }
       continue;
     }
 
-    // Default standalone node registration
     getOrCreateNode(sourceId);
   }
 
-  // Build Graph node
-  const graph = graphNode(
-    [...nodeMap.values()],
-    {
-      nodes: [...nodeMap.values()],
-      edges: edgeList,
-      groups: groupList,
-      clusters: clusterList,
-      references: refList,
-    }
-  );
+  // Convert nodeMap values once and reuse
+  const allNodes = Array.from(nodeMap.values());
+  const graph = graphNode(allNodes, {
+    nodes: allNodes,
+    edges: edgeList,
+    groups: groupList,
+    clusters: clusterList,
+    references: refList,
+  });
 
-  // Return root Diagram AST
   const ast = diagramNode(header.diagramType, [graph], {
     id: header.id,
     theme: header.theme,
@@ -380,8 +395,6 @@ export function parseDiagram(bodyStr, headerStr = 'flowchart') {
     attributes: header.attributes,
   });
 
-  const valDiag = validateDiagram(ast);
-  diagnostics.merge(valDiag);
-
+  diagnostics.merge(validateDiagram(ast));
   return { ast, diagnostics };
 }

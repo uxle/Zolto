@@ -1,36 +1,43 @@
 /**
- * Zolto Chart Parser — Phase 6
+ * Zolto Chart Parser — Phase 6 (Optimized)
  *
  * Converts token streams into structured Chart ASTs.
  */
 
-import { chartNode, datasetNode, seriesNode, axisNode, legendNode, labelNode, tooltipPlaceholderNode, animationPlaceholderNode } from './ast.js';
+import { chartNode, datasetNode, seriesNode, axisNode, legendNode, tooltipPlaceholderNode, animationPlaceholderNode } from './ast.js';
 import { tokenizeChart, ChartTokenType } from './tokenizer.js';
 import { parseCSV, parseTSV, parseJSONData } from './datasets.js';
+
+const EOF_TOK = { type: ChartTokenType.EOF };
 
 export function parseChart(bodyStr, headerStr = '') {
   let cleanBody = (bodyStr ?? '').trim();
   let cleanHeader = (headerStr ?? '').trim();
 
   if (cleanBody.startsWith('@chart')) {
-    const lines = cleanBody.split(/\r?\n/);
-    const firstLine = lines[0];
-    cleanHeader = firstLine.replace(/^@chart\s*/, '').trim();
-    if (lines[lines.length - 1].trim() === '@/chart') {
-      lines.pop();
+    const firstNL = cleanBody.indexOf('\n');
+    if (firstNL !== -1) {
+      cleanHeader = cleanBody.slice(6, firstNL).trim();
+      cleanBody = cleanBody.slice(firstNL + 1);
+    } else {
+      cleanHeader = cleanBody.slice(6).trim();
+      cleanBody = '';
     }
-    lines.shift();
-    cleanBody = lines.join('\n');
+    const lastNL = cleanBody.lastIndexOf('\n');
+    const lastLine = lastNL === -1 ? cleanBody : cleanBody.slice(lastNL + 1);
+    if (lastLine.trim() === '@/chart') {
+      cleanBody = lastNL === -1 ? '' : cleanBody.slice(0, lastNL);
+    }
   }
 
-  const fullText = `@chart ${cleanHeader}\n${cleanBody}\n@/chart`;
-  const tokens = tokenizeChart(fullText);
+  const tokens = tokenizeChart(`@chart ${cleanHeader}\n${cleanBody}\n@/chart`);
+  const tokLen = tokens.length;
   let pos = 0;
 
-  function peek() { return tokens[pos] ?? { type: ChartTokenType.EOF }; }
+  function peek() { return pos < tokLen ? tokens[pos] : EOF_TOK; }
   function advance() { return tokens[pos++]; }
   function match(type) {
-    if (peek().type === type) return advance();
+    if (pos < tokLen && tokens[pos].type === type) return tokens[pos++];
     return null;
   }
 
@@ -60,11 +67,11 @@ export function parseChart(bodyStr, headerStr = '') {
 
   let chartType = 'bar';
 
-  // Parse header
-  if (tokens.length > 0) {
-    const firstTok = advance(); // @chart or type
+  if (tokLen > 0) {
+    const firstTok = advance();
     if (firstTok.value === 'chart' || firstTok.type === ChartTokenType.OPEN_CHART) {
-      if (peek().type === ChartTokenType.IDENTIFIER || peek().type === ChartTokenType.CHART_TYPE) {
+      const nt = peek().type;
+      if (nt === ChartTokenType.IDENTIFIER || nt === ChartTokenType.CHART_TYPE) {
         chartType = advance().value.toLowerCase();
       }
     } else if (firstTok.type === ChartTokenType.IDENTIFIER) {
@@ -72,8 +79,10 @@ export function parseChart(bodyStr, headerStr = '') {
     }
   }
 
-  // Parse inline header attributes
-  while (pos < tokens.length && peek().type !== ChartTokenType.NEWLINE && peek().type !== ChartTokenType.SECTION_HEADER && peek().type !== ChartTokenType.EOF) {
+  // Inline header attributes
+  while (pos < tokLen) {
+    const pt = tokens[pos].type;
+    if (pt === ChartTokenType.NEWLINE || pt === ChartTokenType.SECTION_HEADER || pt === ChartTokenType.EOF) break;
     const keyTok = advance();
     if (!keyTok || keyTok.type === ChartTokenType.NEWLINE) continue;
     const key = String(keyTok.value);
@@ -82,10 +91,9 @@ export function parseChart(bodyStr, headerStr = '') {
       const valTok = advance();
       let val = valTok ? valTok.value : true;
 
-      // Array values like colors=["#4f46e5", "#22c55e"]
       if (valTok && valTok.type === ChartTokenType.LBRACKET) {
         const arrVals = [];
-        while (pos < tokens.length && peek().type !== ChartTokenType.RBRACKET && peek().type !== ChartTokenType.EOF) {
+        while (pos < tokLen && tokens[pos].type !== ChartTokenType.RBRACKET && tokens[pos].type !== ChartTokenType.EOF) {
           const itemTok = advance();
           if (itemTok && itemTok.type !== ChartTokenType.COMMA) {
             arrVals.push(itemTok.value);
@@ -95,151 +103,150 @@ export function parseChart(bodyStr, headerStr = '') {
         val = arrVals;
       }
 
-      if (key === 'title') chartOpts.title = String(val);
-      else if (key === 'subtitle') chartOpts.subtitle = String(val);
-      else if (key === 'theme') chartOpts.theme = String(val);
-      else if (key === 'width') chartOpts.width = Number(val);
-      else if (key === 'height') chartOpts.height = Number(val);
-      else if (key === 'responsive') chartOpts.responsive = Boolean(val);
-      else if (key === 'animation') chartOpts.animation = Boolean(val);
-      else if (key === 'legend') chartOpts.legend = Boolean(val);
-      else if (key === 'colors') chartOpts.colors = Array.isArray(val) ? val : null;
-      else if (key === 'id') chartOpts.id = String(val);
-      else if (key === 'export') chartOpts.exportFormat = String(val);
-      else if (key === 'accessibility') chartOpts.accessibility = Boolean(val);
-      else chartOpts.attributes[key] = val;
+      switch (key) {
+        case 'title':         chartOpts.title = String(val); break;
+        case 'subtitle':      chartOpts.subtitle = String(val); break;
+        case 'theme':         chartOpts.theme = String(val); break;
+        case 'width':         chartOpts.width = Number(val); break;
+        case 'height':        chartOpts.height = Number(val); break;
+        case 'responsive':    chartOpts.responsive = Boolean(val); break;
+        case 'animation':     chartOpts.animation = Boolean(val); break;
+        case 'legend':        chartOpts.legend = Boolean(val); break;
+        case 'colors':        chartOpts.colors = Array.isArray(val) ? val : null; break;
+        case 'id':            chartOpts.id = String(val); break;
+        case 'export':        chartOpts.exportFormat = String(val); break;
+        case 'accessibility': chartOpts.accessibility = Boolean(val); break;
+        default:              chartOpts.attributes[key] = val; break;
+      }
     } else {
       chartOpts.attributes[key] = true;
     }
   }
 
-  const defaultDataset = datasetNode('default');
-  let currentDataset = defaultDataset;
-  chartOpts.datasets.push(defaultDataset);
+  const currentDataset = datasetNode('default');
+  chartOpts.datasets.push(currentDataset);
 
-  // Parse body sections
-  while (pos < tokens.length && peek().type !== ChartTokenType.EOF && peek().type !== ChartTokenType.CLOSE_CHART) {
+  // Body sections
+  while (pos < tokLen) {
+    const pt = tokens[pos].type;
+    if (pt === ChartTokenType.EOF || pt === ChartTokenType.CLOSE_CHART) break;
     const tok = advance();
-    if (tok.type === ChartTokenType.NEWLINE || tok.type === ChartTokenType.CLOSE_CHART) continue;
+    if (tok.type !== ChartTokenType.SECTION_HEADER) continue;
 
-    if (tok.type === ChartTokenType.SECTION_HEADER) {
-      const headerName = tok.value.toLowerCase();
+    const headerName = tok.value.toLowerCase();
 
-      if (headerName === 'labels:') {
-        let lineParts = [];
-        let prevEndCol = null;
-        const flushLine = () => {
-          if (lineParts.length > 0) currentDataset.labels.push(lineParts.join(''));
-          lineParts = [];
-          prevEndCol = null;
-        };
-        while (pos < tokens.length && peek().type !== ChartTokenType.SECTION_HEADER && peek().type !== ChartTokenType.CLOSE_CHART && peek().type !== ChartTokenType.EOF) {
+    switch (headerName) {
+      case 'labels:': {
+        let line = '';
+        let prevEndCol = -1;
+        while (pos < tokLen) {
+          const vt = tokens[pos].type;
+          if (vt === ChartTokenType.SECTION_HEADER || vt === ChartTokenType.CLOSE_CHART || vt === ChartTokenType.EOF) break;
           const valTok = advance();
-          if (valTok && valTok.type === ChartTokenType.NEWLINE) {
-            flushLine();
-          } else if (valTok) {
+          if (valTok.type === ChartTokenType.NEWLINE) {
+            if (line) { currentDataset.labels.push(line); line = ''; prevEndCol = -1; }
+          } else {
             const text = String(valTok.value);
-            if (prevEndCol !== null && valTok.column > prevEndCol) lineParts.push(' ');
-            lineParts.push(text);
+            if (prevEndCol !== -1 && valTok.column > prevEndCol) line += ' ';
+            line += text;
             prevEndCol = valTok.column + (valTok.raw ?? text).length;
           }
         }
-        flushLine();
-      } else if (headerName === 'data:') {
+        if (line) currentDataset.labels.push(line);
+        break;
+      }
+      case 'data:': {
         const dataVals = [];
-        while (pos < tokens.length && peek().type !== ChartTokenType.SECTION_HEADER && peek().type !== ChartTokenType.CLOSE_CHART && peek().type !== ChartTokenType.EOF) {
+        while (pos < tokLen) {
+          const vt = tokens[pos].type;
+          if (vt === ChartTokenType.SECTION_HEADER || vt === ChartTokenType.CLOSE_CHART || vt === ChartTokenType.EOF) break;
           const valTok = advance();
-          if (valTok && valTok.type !== ChartTokenType.NEWLINE) {
-            if (valTok.type === ChartTokenType.NUMBER) {
-              dataVals.push(valTok.value);
-            } else if (valTok.type === ChartTokenType.VARIABLE_REF) {
-              currentDataset.metadata.variableRef = valTok.value;
-            } else if (typeof valTok.value === 'number') {
-              dataVals.push(valTok.value);
-            }
+          if (valTok.type === ChartTokenType.NUMBER || typeof valTok.value === 'number') {
+            dataVals.push(valTok.value);
+          } else if (valTok.type === ChartTokenType.VARIABLE_REF) {
+            currentDataset.metadata.variableRef = valTok.value;
           }
         }
         if (dataVals.length) {
           currentDataset.series.push(seriesNode('Values', dataVals));
         }
-      } else if (headerName === 'series:') {
-        // Multi-series parsing
+        break;
+      }
+      case 'series:': {
         let currentSeries = null;
-        while (pos < tokens.length && peek().type !== ChartTokenType.SECTION_HEADER && peek().type !== ChartTokenType.CLOSE_CHART && peek().type !== ChartTokenType.EOF) {
+        while (pos < tokLen) {
+          const st = tokens[pos].type;
+          if (st === ChartTokenType.SECTION_HEADER || st === ChartTokenType.CLOSE_CHART || st === ChartTokenType.EOF) break;
           const sTok = advance();
           if (sTok.type === ChartTokenType.HYPHEN) {
             currentSeries = seriesNode('Series ' + (currentDataset.series.length + 1));
             currentDataset.series.push(currentSeries);
-          } else if (sTok.value === 'name' && currentSeries) {
+          } else if (currentSeries && sTok.value === 'name') {
             match(ChartTokenType.COLON);
             const nameTok = advance();
             if (nameTok) currentSeries.name = String(nameTok.value);
-          } else if (sTok.value === 'data' && currentSeries) {
+          } else if (currentSeries && sTok.value === 'data') {
             match(ChartTokenType.COLON);
             const sData = [];
-            while (pos < tokens.length && peek().type !== ChartTokenType.NEWLINE && peek().type !== ChartTokenType.HYPHEN && peek().type !== ChartTokenType.SECTION_HEADER && peek().type !== ChartTokenType.EOF) {
+            while (pos < tokLen) {
+              const nt = tokens[pos].type;
+              if (nt === ChartTokenType.NEWLINE || nt === ChartTokenType.HYPHEN || nt === ChartTokenType.SECTION_HEADER || nt === ChartTokenType.EOF) break;
               const numTok = advance();
-              if (numTok && numTok.type === ChartTokenType.NUMBER) {
-                sData.push(numTok.value);
-              }
+              if (numTok && numTok.type === ChartTokenType.NUMBER) sData.push(numTok.value);
             }
             currentSeries.data = sData;
           }
         }
-      } else if (headerName === 'source:') {
+        break;
+      }
+      case 'source:': {
         const srcTok = advance();
         let srcType = srcTok ? String(srcTok.value).toLowerCase() : 'csv';
         if (srcType.endsWith(':')) srcType = srcType.slice(0, -1);
 
-        let currentLineTokens = [];
-        const rawSrcLines = [];
-
-        while (pos < tokens.length && peek().type !== ChartTokenType.SECTION_HEADER && peek().type !== ChartTokenType.CLOSE_CHART && peek().type !== ChartTokenType.EOF) {
+        let curLine = '';
+        let rawContent = '';
+        while (pos < tokLen) {
+          const lt = tokens[pos].type;
+          if (lt === ChartTokenType.SECTION_HEADER || lt === ChartTokenType.CLOSE_CHART || lt === ChartTokenType.EOF) break;
           const lTok = advance();
           if (lTok.type === ChartTokenType.NEWLINE) {
-            if (currentLineTokens.length) {
-              rawSrcLines.push(currentLineTokens.join(''));
-              currentLineTokens = [];
+            if (curLine) {
+              rawContent = rawContent ? rawContent + '\n' + curLine : curLine;
+              curLine = '';
             }
+          } else if (srcType === 'json' && lTok.type === ChartTokenType.STRING) {
+            curLine += JSON.stringify(lTok.value);
+          } else if ((srcType === 'csv' || srcType === 'tsv') && lTok.type === ChartTokenType.STRING) {
+            curLine += `"${lTok.value}"`;
           } else {
-            let strVal = lTok.raw || String(lTok.value);
-            if (srcType === 'json' && lTok.type === ChartTokenType.STRING) {
-              strVal = JSON.stringify(lTok.value);
-            } else if ((srcType === 'csv' || srcType === 'tsv') && lTok.type === ChartTokenType.STRING) {
-              strVal = `"${lTok.value}"`;
-            }
-            currentLineTokens.push(strVal);
+            curLine += lTok.raw || String(lTok.value);
           }
         }
-        if (currentLineTokens.length) {
-          rawSrcLines.push(currentLineTokens.join(''));
+        if (curLine) {
+          rawContent = rawContent ? rawContent + '\n' + curLine : curLine;
         }
 
-        const rawContent = rawSrcLines.join('\n');
-        if (srcType === 'csv') {
-          const parsed = parseCSV(rawContent);
-          currentDataset.labels = parsed.labels;
-          currentDataset.series = parsed.series;
-        } else if (srcType === 'tsv') {
-          const parsed = parseTSV(rawContent);
-          currentDataset.labels = parsed.labels;
-          currentDataset.series = parsed.series;
-        } else if (srcType === 'json') {
-          const parsed = parseJSONData(rawContent);
-          currentDataset.labels = parsed.labels;
-          currentDataset.series = parsed.series;
-        }
-      } else if (headerName === 'xaxis:' || headerName === 'yaxis:') {
-        const side = headerName === 'xaxis:' ? 'bottom' : 'left';
-        const axis = axisNode(headerName.slice(0, -1), side);
-        chartOpts.axes.push(axis);
-      } else if (headerName === 'legend:') {
-        chartOpts.legendConfig = legendNode();
-      } else if (headerName === 'tooltip:') {
-        chartOpts.tooltipConfig = tooltipPlaceholderNode();
-      } else if (headerName === 'animation:') {
-        chartOpts.animationConfig = animationPlaceholderNode();
+        const parsed = srcType === 'tsv' ? parseTSV(rawContent)
+                     : srcType === 'json' ? parseJSONData(rawContent)
+                     : parseCSV(rawContent);
+        currentDataset.labels = parsed.labels;
+        currentDataset.series = parsed.series;
+        break;
       }
+      case 'xaxis:':
+      case 'yaxis:':
+        chartOpts.axes.push(axisNode(headerName.slice(0, -1), headerName === 'xaxis:' ? 'bottom' : 'left'));
+        break;
+      case 'legend:':
+        chartOpts.legendConfig = legendNode();
+        break;
+      case 'tooltip:':
+        chartOpts.tooltipConfig = tooltipPlaceholderNode();
+        break;
+      case 'animation:':
+        chartOpts.animationConfig = animationPlaceholderNode();
+        break;
     }
   }
 

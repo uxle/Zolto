@@ -1,12 +1,12 @@
 /**
- * Zolto Interactive Tokenizer — Phase 10
+ * Zolto Interactive Tokenizer — Phase 10 (Optimized)
  *
  * Tokenizes the raw content string inside an INTERACTIVE_BLOCK.
- * Produces a flat array of typed tokens for the parser.
+ * Uses pre-compiled regexes and charCode dispatch to avoid running
+ * 6+ regexes unconditionally on every line.
  */
 
 export const TK = Object.freeze({
-  // Block-level keywords
   KW_INTERACTIVE:  'kw_interactive',
   KW_FORM:         'kw_form',
   KW_TEXT:         'kw_text',
@@ -50,7 +50,6 @@ export const TK = Object.freeze({
   KW_CORRECT:      'kw_correct',
   KW_CHOICE:       'kw_choice',
   KW_ITEM:         'kw_item',
-  // Modifier keywords (inline)
   MOD_REQUIRED:    'mod_required',
   MOD_DISABLED:    'mod_disabled',
   MOD_LOADING:     'mod_loading',
@@ -59,7 +58,6 @@ export const TK = Object.freeze({
   MOD_ANONYMOUS:   'mod_anonymous',
   MOD_SHUFFLE:     'mod_shuffle',
   MOD_CASESENSITIVE: 'mod_casesensitive',
-  // Property keywords (take a value argument)
   PROP_LABEL:      'prop_label',
   PROP_PLACEHOLDER:'prop_placeholder',
   PROP_VALUE:      'prop_value',
@@ -76,16 +74,13 @@ export const TK = Object.freeze({
   PROP_BACK:       'prop_back',
   PROP_ARIA:       'prop_aria',
   PROP_DESCRIPTION:'prop_description',
-  // Range syntax
-  RANGE:           'range',   // e.g. 0..100
-  // Structural
+  RANGE:           'range',
   OPEN_BRACE:      'open_brace',
   CLOSE_BRACE:     'close_brace',
-  TASK_ITEM_OPEN:  'task_item_open',   // [ ] text
-  TASK_ITEM_DONE:  'task_item_done',   // [x] text
-  MATCH_PAIR:      'match_pair',       // Left -> Right
+  TASK_ITEM_OPEN:  'task_item_open',
+  TASK_ITEM_DONE:  'task_item_done',
+  MATCH_PAIR:      'match_pair',
   ARROW:           'arrow',
-  // Literals
   STRING:          'string',
   NUMBER:          'number',
   BOOL:            'bool',
@@ -172,6 +167,25 @@ const BLOCK_OPENERS = new Set([
 ]);
 export { BLOCK_OPENERS };
 
+const RE_TASK_OPEN  = /^\[ \]\s+(.+)$/;
+const RE_TASK_DONE  = /^\[x\]\s+(.+)$/i;
+const RE_MATCH_PAIR = /^(.+?)\s*->\s*(.+)$/;
+const RE_DIRECTIVE  = /^@([\w-]+)\s*(.*)$/;
+const RE_PROP       = /^(label|placeholder|value|min|max|step|rows|help|error|answer|difficulty|tags|front|back|aria|description)\s+(.+)$/i;
+const RE_MOD        = /^(required|disabled|loading|multi|searchable|anonymous|shuffle|casesensitive)$/i;
+const RE_RANGE      = /^(-?\d+)\.\.(-?\d+)(?:\s+step\s+(-?\d+))?$/;
+const RE_NUMBER     = /^-?\d+(\.\d+)?$/;
+
+function getLeadingIndent(raw) {
+  let k = 0;
+  while (k < raw.length) {
+    const c = raw.charCodeAt(k);
+    if (c === 32 || c === 9) k++;
+    else break;
+  }
+  return k;
+}
+
 /**
  * Tokenize an interactive block body string into tokens.
  * @param {string} src
@@ -179,116 +193,126 @@ export { BLOCK_OPENERS };
  */
 export function tokenizeInteractive(src) {
   const lines = String(src || '').split('\n');
+  const len = lines.length;
   const tokens = [];
 
-  for (let li = 0; li < lines.length; li++) {
+  for (let li = 0; li < len; li++) {
     const raw = lines[li];
     const line = raw.trim();
     const lineNum = li + 1;
 
-    // Blank line
     if (!line) {
       tokens.push({ type: TK.NEWLINE, value: null, line: lineNum });
       continue;
     }
 
-    // Task item: [ ] text or [x] text (may be indented)
-    const taskOpen = /^\s*\[ \]\s+(.+)$/.exec(raw);
-    const taskDone = /^\s*\[x\]\s+(.+)$/i.exec(raw);
-    const indent = (raw.match(/^(\s*)/) || ['', ''])[1].length;
-    if (taskOpen) {
-      tokens.push({ type: TK.TASK_ITEM_OPEN, value: taskOpen[1].trim(), line: lineNum, indent });
-      continue;
-    }
-    if (taskDone) {
-      tokens.push({ type: TK.TASK_ITEM_DONE, value: taskDone[1].trim(), line: lineNum, indent });
-      continue;
-    }
+    const c0 = line.charCodeAt(0);
 
-    // Match pair: Left -> Right
-    const matchPair = /^(.+?)\s*->\s*(.+)$/.exec(line);
-    if (matchPair && !line.startsWith('@')) {
-      tokens.push({ type: TK.MATCH_PAIR, value: null, left: matchPair[1].trim(), right: matchPair[2].trim(), line: lineNum });
-      continue;
+    // Task item: [ ] text or [x] text
+    if (c0 === 91) { // '['
+      const taskOpen = RE_TASK_OPEN.exec(line);
+      if (taskOpen) {
+        tokens.push({ type: TK.TASK_ITEM_OPEN, value: taskOpen[1].trim(), line: lineNum, indent: getLeadingIndent(raw) });
+        continue;
+      }
+      const taskDone = RE_TASK_DONE.exec(line);
+      if (taskDone) {
+        tokens.push({ type: TK.TASK_ITEM_DONE, value: taskDone[1].trim(), line: lineNum, indent: getLeadingIndent(raw) });
+        continue;
+      }
     }
 
     // Directive: @keyword [rest]
-    const directiveM = /^@([\w-]+)\s*(.*)$/.exec(line);
-    if (directiveM) {
-      const kw = directiveM[1].toLowerCase();
-      const rest = directiveM[2].trim();
-      const kwType = KEYWORD_MAP[kw];
-      if (kwType) {
-        tokens.push({ type: kwType, value: rest || null, line: lineNum });
-      } else {
-        // Unknown @directive → treat as text
-        tokens.push({ type: TK.TEXT, value: line, line: lineNum });
+    if (c0 === 64) { // '@'
+      const directiveM = RE_DIRECTIVE.exec(line);
+      if (directiveM) {
+        const kw = directiveM[1].toLowerCase();
+        const rest = directiveM[2].trim();
+        const kwType = KEYWORD_MAP[kw];
+        if (kwType) tokens.push({ type: kwType, value: rest || null, line: lineNum });
+        else tokens.push({ type: TK.TEXT, value: line, line: lineNum });
+        continue;
       }
-      continue;
     }
 
-    // Property keyword on its own line: label "...", min 0, etc.
-    const propM = /^(label|placeholder|value|min|max|step|rows|help|error|answer|difficulty|tags|front|back|aria|description)\s+(.+)$/i.exec(line);
-    if (propM) {
-      const propKey = propM[1].toLowerCase();
-      const propType = KEYWORD_MAP[propKey];
-      tokens.push({ type: propType, value: stripQuotes(propM[2].trim()), line: lineNum });
-      continue;
+    // Match pair: Left -> Right (only check when '->' exists)
+    if (line.indexOf('->') !== -1) {
+      const matchPair = RE_MATCH_PAIR.exec(line);
+      if (matchPair) {
+        tokens.push({ type: TK.MATCH_PAIR, value: null, left: matchPair[1].trim(), right: matchPair[2].trim(), line: lineNum });
+        continue;
+      }
     }
 
-    // Modifier keyword on its own line
-    const modM = /^(required|disabled|loading|multi|searchable|anonymous|shuffle|casesensitive)$/i.exec(line);
-    if (modM) {
-      const modKey = modM[1].toLowerCase();
-      tokens.push({ type: modKey === 'casesensitive' ? TK.MOD_CASESENSITIVE : (KEYWORD_MAP[modKey] || TK.IDENT), value: modKey, line: lineNum });
-      continue;
-    }
-
-    // Opening brace
-    if (line === '{') { tokens.push({ type: TK.OPEN_BRACE, value: null, line: lineNum }); continue; }
-    if (line === '}') { tokens.push({ type: TK.CLOSE_BRACE, value: null, line: lineNum }); continue; }
-
-    // end keyword
-    if (line.toLowerCase() === 'end' || line === '}') {
-      tokens.push({ type: TK.CLOSE_BRACE, value: null, line: lineNum }); continue;
-    }
-
-    // Range: 0..100
-    const rangeM = /^(-?\d+)\.\.(-?\d+)(?:\s+step\s+(-?\d+))?$/.exec(line);
-    if (rangeM) {
-      tokens.push({ type: TK.RANGE, value: null, min: Number(rangeM[1]), max: Number(rangeM[2]), step: rangeM[3] ? Number(rangeM[3]) : 1, line: lineNum });
-      continue;
+    // Braces
+    if (line.length === 1) {
+      if (c0 === 123) { tokens.push({ type: TK.OPEN_BRACE, value: null, line: lineNum }); continue; }
+      if (c0 === 125) { tokens.push({ type: TK.CLOSE_BRACE, value: null, line: lineNum }); continue; }
     }
 
     // String literal
-    if ((line.startsWith('"') && line.endsWith('"')) || (line.startsWith("'") && line.endsWith("'"))) {
-      tokens.push({ type: TK.STRING, value: line.slice(1, -1), line: lineNum });
-      continue;
+    if (c0 === 34 || c0 === 39) {
+      const last = line.charCodeAt(line.length - 1);
+      if (last === c0) {
+        tokens.push({ type: TK.STRING, value: line.slice(1, -1), line: lineNum });
+        continue;
+      }
     }
 
-    // Number
-    if (/^-?\d+(\.\d+)?$/.test(line)) {
-      tokens.push({ type: TK.NUMBER, value: Number(line), line: lineNum });
-      continue;
+    // Range or Number
+    if ((c0 >= 48 && c0 <= 57) || c0 === 45) {
+      if (line.indexOf('..') !== -1) {
+        const rangeM = RE_RANGE.exec(line);
+        if (rangeM) {
+          tokens.push({ type: TK.RANGE, value: null, min: Number(rangeM[1]), max: Number(rangeM[2]), step: rangeM[3] ? Number(rangeM[3]) : 1, line: lineNum });
+          continue;
+        }
+      }
+      if (RE_NUMBER.test(line)) {
+        tokens.push({ type: TK.NUMBER, value: Number(line), line: lineNum });
+        continue;
+      }
     }
 
-    // Bool
-    if (line === 'true' || line === 'false') {
-      tokens.push({ type: TK.BOOL, value: line === 'true', line: lineNum });
-      continue;
+    // Keywords / modifiers / properties / bool / end
+    if ((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122)) {
+      if (line === 'true' || line === 'false') {
+        tokens.push({ type: TK.BOOL, value: line === 'true', line: lineNum });
+        continue;
+      }
+      if (line.length === 3 && line.toLowerCase() === 'end') {
+        tokens.push({ type: TK.CLOSE_BRACE, value: null, line: lineNum });
+        continue;
+      }
+      const sp = line.indexOf(' ');
+      if (sp !== -1 || line.indexOf('\t') !== -1) {
+        const propM = RE_PROP.exec(line);
+        if (propM) {
+          const propType = KEYWORD_MAP[propM[1].toLowerCase()];
+          tokens.push({ type: propType, value: stripQuotes(propM[2].trim()), line: lineNum });
+          continue;
+        }
+      } else {
+        const modM = RE_MOD.exec(line);
+        if (modM) {
+          const modKey = modM[1].toLowerCase();
+          tokens.push({ type: modKey === 'casesensitive' ? TK.MOD_CASESENSITIVE : (KEYWORD_MAP[modKey] || TK.IDENT), value: modKey, line: lineNum });
+          continue;
+        }
+      }
     }
 
-    // General text / identifier
     tokens.push({ type: TK.TEXT, value: line, line: lineNum });
   }
 
-  tokens.push({ type: TK.EOF, value: null, line: lines.length });
+  tokens.push({ type: TK.EOF, value: null, line: len });
   return tokens;
 }
 
 function stripQuotes(s) {
   if (!s) return '';
-  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+  const c0 = s.charCodeAt(0);
+  if ((c0 === 34 || c0 === 39) && s.charCodeAt(s.length - 1) === c0) {
     return s.slice(1, -1);
   }
   return s;
